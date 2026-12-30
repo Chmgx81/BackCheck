@@ -1,0 +1,76 @@
+{
+  "id": "demo_orders",
+  "version": "1.0.0",
+  "title": "Demo Orders application recovery",
+  "description": "Verifies the synthetic Demo Orders SQLite backup: schema, referential integrity, data invariants, and a live read from the repository-owned demo application.",
+  "database": {
+    "required_tables": ["customers", "orders", "order_items"],
+    "required_columns": {
+      "customers": ["id", "email", "name"],
+      "orders": ["id", "customer_id", "order_ref", "status", "total_cents", "created_at"],
+      "order_items": ["id", "order_id", "sku", "quantity", "unit_price_cents"]
+    },
+    "min_row_counts": {
+      "customers": 1,
+      "orders": 1,
+      "order_items": 1
+    },
+    "invariants": [
+      {
+        "id": "positive_order_totals",
+        "name": "Every order has a positive total",
+        "description": "No order may have a zero or negative total_cents value.",
+        "sql": "SELECT COUNT(*) FROM orders WHERE total_cents <= 0",
+        "expected_equals": 0
+      },
+      {
+        "id": "order_totals_match_items",
+        "name": "Order totals match line items",
+        "description": "Each order total must equal the sum of its line items.",
+        "sql": "SELECT COUNT(*) FROM orders o WHERE o.total_cents != (SELECT COALESCE(SUM(i.quantity * i.unit_price_cents), 0) FROM order_items i WHERE i.order_id = o.id)",
+        "expected_equals": 0
+      }
+    ],
+    "queries": [
+      {
+        "id": "orders_summary",
+        "name": "Orders summary aggregate query",
+        "sql": "SELECT COUNT(*) AS order_count, COALESCE(SUM(total_cents), 0) AS total_cents FROM orders"
+      },
+      {
+        "id": "order_references",
+        "name": "Order reference listing query",
+        "sql": "SELECT order_ref FROM orders ORDER BY id"
+      }
+    ]
+  },
+  "application": {
+    "app_id": "demo_orders_app",
+    "launch_command_id": "demo_orders_app.v1",
+    "health_path": "/healthz",
+    "startup_timeout_seconds": 15,
+    "request_timeout_seconds": 5,
+    "checks": [
+      {
+        "id": "health_endpoint",
+        "name": "Demo app health endpoint reports a healthy database",
+        "path": "/healthz",
+        "expected_status": 200,
+        "expected_json": {
+          "status": "ok",
+          "database": "ok"
+        }
+      },
+      {
+        "id": "orders_summary_read",
+        "name": "Demo app reads the complete order summary",
+        "path": "/orders/summary",
+        "expected_status": 200,
+        "expected_json": {
+          "order_count": 3,
+          "total_cents": 249700
+        }
+      }
+    ]
+  }
+}
