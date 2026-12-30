@@ -105,8 +105,18 @@ Frontend:
 ```bash
 cd frontend
 npm install
+cp .env.example .env.local    # the API proxy points to 127.0.0.1:8000
 npm run dev                   # http://localhost:3000
 ```
+
+The dashboard proxies its `/api` requests through the Next.js server, so the
+browser does not need a cross-origin API setting. Change `BACKCHECK_API_URL`
+in `frontend/.env.local` only when the backend runs at a different origin.
+
+The dashboard opens on the recovery desk. Choose **Verify backup** beside a
+supported file to watch its stages, deterministic checks, verdict, and receipt
+links. In local mode the page labels the local folder and subprocess explicitly;
+that mode is a development preview, not a Sprite isolation boundary.
 
 ## Run it on Sprites
 

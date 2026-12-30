@@ -833,8 +833,11 @@ class Orchestrator:
             self._store_receipt(ctx, receipt_json)
 
             self.store.update_run(ctx.run_id, status=RunStatus.UPLOADING)
+            destination = "Box" if self.runtime.mode == "sprite" else "the local demo folder"
             self.store.add_event(
-                ctx.run_id, RunStatus.UPLOADING.value, "Uploading receipt and report to Box"
+                ctx.run_id,
+                RunStatus.UPLOADING.value,
+                f"Uploading receipt and report to {destination}",
             )
             upload_errors: list[str] = []
             try:
