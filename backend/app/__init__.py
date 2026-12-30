@@ -1,0 +1,1 @@
+"""BACKCHECK API application."""
