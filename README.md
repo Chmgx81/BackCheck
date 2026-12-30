@@ -85,7 +85,7 @@ aid, **not** an isolation boundary, and every receipt says so in its limitations
 ```bash
 cd backend
 uv python install 3.13
-uv sync --group dev
+uv sync --frozen --group dev
 cp .env.example .env          # then set BACKCHECK_MODE=local
 uv run uvicorn app.main:app --reload --port 8000
 ```
@@ -104,7 +104,7 @@ Frontend:
 
 ```bash
 cd frontend
-npm install
+npm ci
 cp .env.example .env.local    # the API proxy points to 127.0.0.1:8000
 npm run dev                   # http://localhost:3000
 ```
@@ -113,11 +113,20 @@ The dashboard proxies its `/api` requests through the Next.js server, so the
 browser does not need a cross-origin API setting. Change `BACKCHECK_API_URL`
 in `frontend/.env.local` only when the backend runs at a different origin.
 
-The dashboard asks one question: **Will this backup restore?** Choose
-**Test recovery** beside a supported file to watch the result, each check, the
-source hash and cleanup status, and the receipt links. In local mode it names
-the local folder and process; that mode does not prove Sprite isolation or Box
-delivery.
+The dashboard asks one question: **Will this backup restore?** Select a
+supported file, then choose **Start recovery test**. The report shows each
+check, the source hash and cleanup status, and the receipt links. In local mode
+it names the local folder and process; that mode does not prove Sprite
+isolation or Box delivery.
+
+## Interface
+
+The dashboard uses the supplied BACKCHECK brand kit: its restore-loop mark,
+paper canvas, dark workspace rail, orange actions, and green only for verified
+passes. Summary counts come from the latest API data; the kit's sample history
+and numbers are not shown as real results. The sidebar links to sections in the
+same workspace page, so none of its controls imply a separate settings or
+reports feature.
 
 ## Run it on Sprites
 
@@ -138,6 +147,9 @@ uv run pytest -q --cov --cov-report=term-missing
 
 CI runs these on every push and pull request, plus frontend lint, type check and
 build. The coverage gate fails below 75% branch coverage.
+
+There is no automatic deployment workflow. No public hosting target has been
+approved; CI checks changes without publishing the app.
 
 Frontend checks:
 

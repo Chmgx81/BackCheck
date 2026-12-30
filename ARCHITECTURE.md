@@ -8,11 +8,12 @@
 - `lucide-react` for the few working icons in refresh, status and evidence links.
 - Next.js Metadata API for Open Graph tags.
 
-The screen is a single recovery report: backup list, latest result and check
-ledger, then a compact list of recent runs. It uses no dashboard sidebar or
-decorative status charts; the data and actions are the visual structure.
-
-Vue.js is not used because Next.js already provides the selected React application framework. Do not add Vue to the same frontend. jQuery, RxJS/ReactiveX and dc.js are excluded from the MVP because they do not solve a required workflow.
+The workspace follows the BACKCHECK brand kit: dark navigation rail, paper
+canvas, restore-loop mark, orange actions, and green only for verified passes.
+Counts and connection state come from the API. The page keeps the recovery
+selector, real run history, workspace status, backup inventory, and selected
+evidence report together. Sidebar links navigate to those sections; they do
+not imply separate settings or reporting features.
 
 ### Backend
 - Python 3.12–3.13.

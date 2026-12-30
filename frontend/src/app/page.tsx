@@ -6,6 +6,10 @@ import {
   Check,
   CircleAlert,
   FileCheck2,
+  Database,
+  FileText,
+  History,
+  LayoutDashboard,
   LoaderCircle,
   RotateCw,
 } from "lucide-react";
@@ -212,6 +216,7 @@ export default function Home() {
   const [runDetail, setRunDetail] = useState<RunDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [startingFileId, setStartingFileId] = useState<string | null>(null);
+  const [selectedFileId, setSelectedFileId] = useState("");
 
   const refreshDashboard = useCallback(async () => {
     setRefreshing(true);
@@ -314,8 +319,21 @@ export default function Home() {
     [data?.runs],
   );
   const recentRuns = data?.runs.slice(0, 6) ?? [];
+  const supportedBackups = data?.backups.filter((file) => file.supported) ?? [];
+  const selectedBackup = supportedBackups.find((file) => file.file_id === selectedFileId);
+  const passedRuns = data?.runs.filter((run) => run.verdict === "PASS").length ?? 0;
+  const attentionRuns =
+    data?.runs.filter(
+      (run) =>
+        run.verdict === "FAIL" ||
+        run.verdict === "INCOMPLETE" ||
+        run.verdict === "UNSUPPORTED" ||
+        run.status === "FAILED",
+    ).length ?? 0;
+  const latestRun = data?.runs[0] ?? null;
   const canStartRun = Boolean(selectedProfile) && !activeRun && !startingFileId;
   const isLocal = data?.status.runtime_mode === "local";
+  const liveConnectorReady = Boolean(data?.status.connector.connected && !isLocal);
   const workspace = data?.status.workspace;
 
   async function startRecovery(file: Backup) {
@@ -351,210 +369,305 @@ export default function Home() {
   }
 
   return (
-    <main className="app-shell">
-      <header className="masthead">
-        <a className="brand" href="#top" aria-label="BACKCHECK home">
-          <span className="brand-mark" aria-hidden="true">B</span>
-          <span className="brand-name">BACKCHECK</span>
-          <span className="brand-purpose">RECOVERY TEST</span>
+    <div className="app-frame">
+      <aside className="sidebar" aria-label="Primary navigation">
+        <a className="sidebar-brand" href="#overview" aria-label="BACKCHECK overview">
+          <svg className="brand-symbol" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M49.5 19.5A23 23 0 1 0 54.8 34" />
+            <path d="m44 9 9 9-12 2" />
+            <path className="brand-check" d="m19.5 33.5 8.5 8.5L45 24" />
+          </svg>
+          <span>BACKCHECK</span>
         </a>
-        <div className="masthead-actions">
-          <span className={`runtime-state ${isLocal ? "is-local" : "is-live"}`} role="status">
-            <span className="runtime-dot" />
-            {data ? (isLocal ? "Local preview" : data.status.runtime_label || "Box / Sprites 2") : "Connecting"}
+
+        <div className="workspace-switcher">
+          <span className="workspace-monogram" aria-hidden="true">B</span>
+          <span className="workspace-switcher-copy">
+            <strong>BACKCHECK</strong>
+            <small>{isLocal ? "Local workspace" : "Recovery workspace"}</small>
           </span>
-          <button
-            className="refresh-button"
-            type="button"
-            onClick={() => void refreshDashboard()}
-            disabled={refreshing}
-            aria-label="Refresh backup list and recent runs"
-          >
-            <RotateCw size={15} className={refreshing ? "spin" : ""} />
-            <span>Refresh</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="main-content" id="top">
-        <section className="page-intro" aria-labelledby="page-title">
-          <div className="intro-copy">
-            <p className="eyebrow">BACKUP RECOVERY / SQLITE</p>
-            <h1 id="page-title">Will this backup restore?</h1>
-            <p className="intro-description">
-              Choose a file. BACKCHECK tests a copy, checks whether the app can read it, and saves the evidence.
-            </p>
-          </div>
-          <span className="intro-rule" aria-hidden="true" />
-        </section>
-
-        {isLocal && (
-          <div className="mode-notice" role="status">
-            <strong>Local preview.</strong>
-            <span>Runs use a local folder and process. This does not prove Sprite isolation or Box delivery.</span>
-          </div>
-        )}
-
-        {loadError && (
-          <div className="error-banner" role="alert">
-            <CircleAlert size={17} />
-            <p><strong>BACKCHECK API is unavailable.</strong> {loadError}</p>
-            <button type="button" onClick={() => void refreshDashboard()}>Retry</button>
-          </div>
-        )}
-
-        <dl className="context-line" aria-label="Current workspace and check profile">
-          <div>
-            <dt>Workspace</dt>
-            <dd>{workspace ? `${workspace.workspace} / ${workspace.backups}` : "Loading…"}</dd>
-          </div>
-          <div>
-            <dt>Connector</dt>
-            <dd>
-              {data
-                ? data.status.connector.connected
-                  ? isLocal ? "Local demo files" : "Box connected"
-                  : "Not connected"
-                : "Checking…"}
-            </dd>
-            {data?.status.connector.error && <small>{data.status.connector.error}</small>}
-          </div>
-          <div>
-            <dt>Check profile</dt>
-            <dd>{selectedProfile ? `${selectedProfile.title} · v${selectedProfile.version}` : "Loading…"}</dd>
-          </div>
-        </dl>
-
-        <div className="workbench">
-          <section className="backup-section" id="backups" aria-labelledby="backups-title">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">FILES</p>
-                <h2 id="backups-title">Available backups</h2>
-              </div>
-              {!loading && <span className="item-count">{data?.backups.length ?? 0}</span>}
-            </div>
-
-            {backupError && data?.backups.length ? (
-              <p className="inline-warning" role="status">Could not refresh the list. Showing the last loaded files.</p>
-            ) : null}
-
-            {loading && !data ? (
-              <div className="backup-loading" aria-busy="true" aria-label="Loading backups">
-                <span /><span /><span />
-              </div>
-            ) : backupError && !data?.backups.length ? (
-              <div className="list-message" role="alert">
-                <strong>Backups did not load.</strong>
-                <span>{backupError}</span>
-                <button type="button" onClick={() => void refreshDashboard()}>Try again</button>
-              </div>
-            ) : data?.backups.length ? (
-              <ul className="backup-list">
-                {data.backups.map((file) => {
-                  const pending = startingFileId === file.file_id;
-                  return (
-                    <li className={`backup-row ${file.supported ? "" : "is-unsupported"}`} key={file.file_id}>
-                      <div className="backup-copy">
-                        <div className="backup-name-line">
-                          <h3 title={file.name}>{displayFileName(file.name)}</h3>
-                          {file.name.startsWith("demo_orders_") && <span className="sample-label">SAMPLE</span>}
-                        </div>
-                        <p>{formatBytes(file.size_bytes)} <span aria-hidden="true">·</span> {formatDate(file.modified_at)}</p>
-                        {!file.supported && <small>{file.unsupported_reason ?? "This file is not supported by the active profile."}</small>}
-                      </div>
-                      {file.supported ? (
-                        <button
-                          className="verify-button"
-                          type="button"
-                          onClick={() => void startRecovery(file)}
-                          disabled={!canStartRun}
-                          aria-label={`Test recovery from ${file.name}`}
-                        >
-                          {pending ? <LoaderCircle size={15} className="spin" /> : activeRun ? null : <span className="button-arrow" aria-hidden="true">↗</span>}
-                          {pending ? "Starting" : activeRun ? "Run in progress" : "Test recovery"}
-                        </button>
-                      ) : (
-                        <span className="unsupported-label">Not supported</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="list-message">
-                <strong>No backups in this folder.</strong>
-                <span>Add a SQLite file to <code>{workspace?.backups ?? "the backup folder"}</code>, then refresh.</span>
-                <button type="button" onClick={() => void refreshDashboard()}>Refresh list</button>
-              </div>
-            )}
-
-            <p className="source-note"><Check size={14} /> The source file is never changed. BACKCHECK tests a copy.</p>
-          </section>
-
-          <section className="result-section" id="latest-result" aria-labelledby="result-title">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">RESULT</p>
-                <h2 id="result-title">Recovery report</h2>
-              </div>
-              {runDetail && <time className="result-date" dateTime={runDetail.run.finished_at ?? runDetail.run.created_at}>{formatDate(runDetail.run.finished_at ?? runDetail.run.created_at)}</time>}
-            </div>
-
-            {runDetail ? (
-              <RunResult detail={runDetail} detailError={detailError} />
-            ) : selectedRunId ? (
-              <div className="result-loading" role="status"><LoaderCircle size={16} className="spin" /> Loading run evidence…</div>
-            ) : detailError ? (
-              <div className="list-message" role="alert"><strong>Run did not start.</strong><span>{detailError}</span></div>
-            ) : (
-              <div className="result-empty">
-                <p>Choose a backup and run the test.</p>
-                <span>The verdict, checks, and receipt will appear here.</span>
-              </div>
-            )}
-          </section>
         </div>
 
-        <section className="history-section" id="history" aria-labelledby="history-title">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">PAST TESTS</p>
-              <h2 id="history-title">Recent runs</h2>
-            </div>
-            {historyError && <span className="history-error" role="status">History could not refresh.</span>}
+        <p className="nav-label">WORKSPACE</p>
+        <nav className="side-nav">
+          <a className="nav-link is-current" href="#overview"><LayoutDashboard size={16} aria-hidden="true" />Overview</a>
+          <a className="nav-link" href="#backups"><Database size={16} aria-hidden="true" />Backups</a>
+          <a className="nav-link" href="#history"><History size={16} aria-hidden="true" />Recovery runs</a>
+          <a className="nav-link" href="#latest-result"><FileText size={16} aria-hidden="true" />Reports</a>
+        </nav>
+
+        <div className="sidebar-footer">
+          <span className={`sidebar-status-dot ${liveConnectorReady ? "is-connected" : ""}`} />
+          <span>{data ? (data.status.connector.connected ? (isLocal ? "Local files ready" : "Box connected") : "Connector unavailable") : "Checking connection"}</span>
+          <small>{isLocal ? "Local process · preview" : data?.status.runtime_label ?? "Checking runtime"}</small>
+        </div>
+      </aside>
+
+      <main className="workspace-main" id="overview">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>WORKSPACE</span><span aria-hidden="true">/</span><strong>Overview</strong></div>
+          <div className="topbar-actions">
+            <span className={`connection-status ${liveConnectorReady ? "is-connected" : ""}`} role="status">
+              <span className="connection-dot" />
+              {data ? (data.status.connector.connected ? (isLocal ? "Local preview" : "Box connected") : "Connector unavailable") : "Connecting"}
+            </span>
+            <button
+              className="refresh-button"
+              type="button"
+              onClick={() => void refreshDashboard()}
+              disabled={refreshing}
+              aria-label="Refresh backups and recovery runs"
+            >
+              <RotateCw size={15} className={refreshing ? "spin" : ""} />
+              <span>Refresh</span>
+            </button>
           </div>
-          {recentRuns.length ? (
-            <ul className="history-list">
-              {recentRuns.map((run) => (
-                <li key={run.id}>
-                  <button
-                    className={`history-row ${selectedRunId === run.id ? "is-selected" : ""}`}
-                    type="button"
-                    onClick={() => showRun(run.id)}
-                    aria-pressed={selectedRunId === run.id}
-                  >
-                    <span className="history-name">{displayFileName(run.backup_name ?? "Unknown backup")}</span>
-                    <span className="history-time">{formatDate(run.started_at ?? run.created_at)}</span>
-                    <span className="history-duration">{formatDuration(run.duration_ms)}</span>
-                    <span className={`history-verdict verdict-${(run.verdict ?? "running").toLowerCase()}`}>
-                      {run.verdict ?? labelForStatus(run.status)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="history-empty">No runs yet. A recovery record will appear here after the first test.</p>
+        </header>
+
+        <div className="dashboard-content">
+          {loadError && (
+            <div className="error-banner" role="alert">
+              <CircleAlert size={17} />
+              <p><strong>BACKCHECK API is unavailable.</strong> {loadError}</p>
+              <button type="button" onClick={() => void refreshDashboard()}>Retry</button>
+            </div>
           )}
-        </section>
 
-        <footer className="page-footer">
-          <span>BACKCHECK / RECOVERY TEST</span>
-          <span>Database checks and application checks are shown separately in each report.</span>
-        </footer>
-      </div>
-    </main>
+          <section className="page-intro" aria-labelledby="page-title">
+            <div>
+              <p className="eyebrow">BACKUP RECOVERY / WORKSPACE</p>
+              <h1 id="page-title">Your recovery, at a glance.</h1>
+              <p className="intro-description">Know which backups have actually been restored and verified.</p>
+            </div>
+            <p className="intro-meta"><span>CHECK PROFILE</span>{selectedProfile ? `${selectedProfile.title} · v${selectedProfile.version}` : "Loading profile…"}</p>
+          </section>
+
+          {isLocal && (
+            <div className="mode-notice" role="status">
+              <strong>Local preview</strong>
+              <span>This uses a local folder and process. It does not prove Sprite isolation or Box delivery.</span>
+            </div>
+          )}
+
+          <section className="metric-grid" aria-label="Recent recovery summary">
+            <article className="metric-card">
+              <p>BACKUPS AVAILABLE</p>
+              <strong>{loading || !data ? "—" : data.backups.length}</strong>
+              <small>In the current workspace</small>
+            </article>
+            <article className="metric-card">
+              <p>VERIFIED RECOVERIES</p>
+              <strong>{loading || !data ? "—" : passedRuns}</strong>
+              <small>{data?.runs.length ? `From latest ${data.runs.length} recorded runs` : data ? "No runs recorded yet" : "Run history unavailable"}</small>
+            </article>
+            <article className="metric-card">
+              <p>NEEDS ATTENTION</p>
+              <strong>{loading || !data ? "—" : attentionRuns}</strong>
+              <small>Failed, incomplete, or unsupported</small>
+            </article>
+            <article className="metric-card metric-latest">
+              <p>MOST RECENT RUN</p>
+              {latestRun ? (
+                <strong className={`metric-result result-text-${(latestRun.verdict ?? "running").toLowerCase()}`}>
+                  {latestRun.verdict ?? labelForStatus(latestRun.status)}
+                </strong>
+              ) : (
+                <strong className="metric-no-runs">—</strong>
+              )}
+              <small>{latestRun ? formatDate(latestRun.started_at ?? latestRun.created_at) : "No recovery runs yet"}</small>
+            </article>
+          </section>
+
+          <div className="dashboard-grid">
+            <section className="panel start-panel" id="start-test" aria-labelledby="start-title">
+              <div className="panel-heading">
+                <div>
+                  <p className="eyebrow">RECOVERY TEST</p>
+                  <h2 id="start-title">Put a backup to the test.</h2>
+                </div>
+                <span className={`panel-tag ${isLocal ? "tag-preview" : "tag-isolated"}`}>{isLocal ? "LOCAL PREVIEW" : "ISOLATED TEST"}</span>
+              </div>
+              <p className="panel-description">Choose a backup. BACKCHECK restores a copy and checks whether the application can read it.</p>
+              <form
+                className="start-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (selectedBackup) void startRecovery(selectedBackup);
+                }}
+              >
+                <label className="select-field">
+                  <span>Backup file</span>
+                  <select
+                    aria-label="Backup file to test"
+                    value={selectedBackup?.file_id ?? ""}
+                    disabled={supportedBackups.length === 0 || Boolean(activeRun) || Boolean(startingFileId)}
+                    onChange={(event) => setSelectedFileId(event.target.value)}
+                  >
+                    {supportedBackups.length > 0 ? (
+                      <option value="">Choose a backup to test</option>
+                    ) : (
+                      <option value="">No supported backups available</option>
+                    )}
+                    {supportedBackups.map((file) => (
+                      <option key={file.file_id} value={file.file_id}>
+                        {displayFileName(file.name)} · {formatBytes(file.size_bytes)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="primary-action" type="submit" disabled={!selectedBackup || !canStartRun}>
+                  {startingFileId ? <LoaderCircle size={15} className="spin" /> : null}
+                  {startingFileId ? "Starting test…" : activeRun ? "A recovery test is running" : "Start recovery test"}
+                  {!startingFileId && !activeRun && <span aria-hidden="true">↗</span>}
+                </button>
+              </form>
+              <p className="source-note"><Check size={14} /> Your source backup is never changed. BACKCHECK tests a copy.</p>
+              {backupError && <p className="inline-warning" role="status">Could not refresh backups. The last loaded list is shown below.</p>}
+              {detailError && !runDetail && <p className="run-error" role="alert"><CircleAlert size={15} /> {detailError}</p>}
+            </section>
+
+            <section className="panel checks-panel" aria-labelledby="checks-summary-title">
+              <div className="panel-heading panel-heading-compact">
+                <div>
+                  <p className="eyebrow">WHAT EVERY TEST CHECKS</p>
+                  <h2 id="checks-summary-title">A restore has to work.</h2>
+                </div>
+              </div>
+              <ol className="checkpoints-list">
+                <li><span>01</span><div><strong>Database integrity</strong><small>Can SQLite open the restored copy?</small></div></li>
+                <li><span>02</span><div><strong>Required data</strong><small>Are the expected records still there?</small></div></li>
+                <li><span>03</span><div><strong>Application health</strong><small>Can the app start and read its data?</small></div></li>
+                <li><span>04</span><div><strong>Evidence captured</strong><small>Are the result and source hash recorded?</small></div></li>
+              </ol>
+            </section>
+
+            <section className="panel history-panel" id="history" aria-labelledby="history-title">
+              <div className="panel-heading">
+                <div>
+                  <p className="eyebrow">RUN HISTORY</p>
+                  <h2 id="history-title">Recent recovery runs</h2>
+                  <p className="panel-subtitle">A record of what was tested and what happened.</p>
+                </div>
+                {historyError && <span className="history-error" role="status">History could not refresh.</span>}
+              </div>
+              {recentRuns.length ? (
+                <ul className="history-list">
+                  {recentRuns.map((run) => (
+                    <li key={run.id}>
+                      <button
+                        className={`history-row ${selectedRunId === run.id ? "is-selected" : ""}`}
+                        type="button"
+                        onClick={() => showRun(run.id)}
+                        aria-pressed={selectedRunId === run.id}
+                      >
+                        <span className="history-run-copy">
+                          <strong className="history-name">{displayFileName(run.backup_name ?? "Unknown backup")}</strong>
+                          <small>{run.id} · {formatDate(run.started_at ?? run.created_at)}</small>
+                        </span>
+                        <span className="history-duration">{formatDuration(run.duration_ms)}</span>
+                        <span className={`status-pill status-${(run.verdict ?? "running").toLowerCase()}`}>
+                          {run.verdict ?? labelForStatus(run.status)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="empty-state">
+                  <strong>No recovery runs yet.</strong>
+                  <p>Your first test will appear here with its result and evidence.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="panel sources-panel" id="connections" aria-labelledby="sources-title">
+              <div className="panel-heading panel-heading-compact">
+                <div>
+                  <p className="eyebrow">WORKSPACE STATUS</p>
+                  <h2 id="sources-title">Connected sources</h2>
+                </div>
+              </div>
+              <dl className="source-status-list">
+                <div><dt>Backup source</dt><dd>{data ? (data.status.connector.connected ? (isLocal ? "Local demo files" : "Box connector") : "Unavailable") : "Checking…"}</dd></div>
+                <div><dt>Recovery environment</dt><dd>{data ? (isLocal ? "Local process" : data.status.runtime_label || "Sprites runtime") : "Checking…"}</dd></div>
+                <div><dt>Workspace folder</dt><dd>{workspace ? `${workspace.workspace} / ${workspace.backups}` : "Loading…"}</dd></div>
+              </dl>
+              {data?.status.connector.error && <p className="connector-error" role="status">{data.status.connector.error}</p>}
+              <div className="source-callout">
+                <p>A green backup status is not proof.</p>
+                <span>Only a restore and application check show whether the data can be used.</span>
+              </div>
+            </section>
+
+            <section className="panel backups-panel" id="backups" aria-labelledby="backups-title">
+              <div className="panel-heading">
+                <div>
+                  <p className="eyebrow">BACKUP FILES</p>
+                  <h2 id="backups-title">Available backups</h2>
+                  <p className="panel-subtitle">Select a file above or inspect the files in this workspace.</p>
+                </div>
+                <span className="panel-count">{loading ? "—" : data?.backups.length ?? 0}</span>
+              </div>
+              {loading && !data ? (
+                <div className="backup-loading" aria-busy="true" aria-label="Loading backups"><span /><span /><span /></div>
+              ) : backupError && !data?.backups.length ? (
+                <div className="empty-state" role="alert"><strong>Backups did not load.</strong><p>{backupError}</p><button type="button" onClick={() => void refreshDashboard()}>Try again</button></div>
+              ) : data?.backups.length ? (
+                <ul className="backup-list">
+                  {data.backups.map((file) => {
+                    const selected = selectedBackup?.file_id === file.file_id;
+                    return (
+                      <li className={`backup-row ${selected ? "is-selected" : ""} ${file.supported ? "" : "is-unsupported"}`} key={file.file_id}>
+                        <span className="backup-file-icon" aria-hidden="true">DB</span>
+                        <div className="backup-copy">
+                          <div className="backup-name-line">
+                            <h3 title={file.name}>{displayFileName(file.name)}</h3>
+                            {file.name.startsWith("demo_orders_") && <span className="sample-label">SAMPLE</span>}
+                          </div>
+                          <p>{formatBytes(file.size_bytes)} <span aria-hidden="true">·</span> {formatDate(file.modified_at)}</p>
+                          {!file.supported && <small>{file.unsupported_reason ?? "This file is not supported by the active profile."}</small>}
+                        </div>
+                        {file.supported ? (
+                          <button className="select-backup-button" type="button" onClick={() => setSelectedFileId(file.file_id)} aria-pressed={selected}>
+                            {selected ? "Selected" : "Select"}
+                          </button>
+                        ) : <span className="unsupported-label">Not supported</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="empty-state"><strong>No backups in this folder.</strong><p>Add a SQLite file to <code>{workspace?.backups ?? "the backup folder"}</code>, then refresh.</p><button type="button" onClick={() => void refreshDashboard()}>Refresh list</button></div>
+              )}
+            </section>
+
+            <section className="panel report-panel" id="latest-result" aria-labelledby="result-title">
+              <div className="panel-heading report-heading">
+                <div>
+                  <p className="eyebrow">SELECTED RUN / REPORT</p>
+                  <h2 id="result-title">Recovery report</h2>
+                </div>
+                {runDetail && <time dateTime={runDetail.run.finished_at ?? runDetail.run.created_at}>{formatDate(runDetail.run.finished_at ?? runDetail.run.created_at)}</time>}
+              </div>
+              {runDetail ? (
+                <RunResult detail={runDetail} detailError={detailError} />
+              ) : selectedRunId ? (
+                <div className="result-loading" role="status"><LoaderCircle size={16} className="spin" /> Loading run evidence…</div>
+              ) : detailError ? (
+                <div className="empty-state" role="alert"><strong>Run did not start.</strong><p>{detailError}</p></div>
+              ) : (
+                <div className="empty-state report-empty"><strong>No report selected.</strong><p>Start a recovery test to see the checks, cleanup result, and receipt.</p></div>
+              )}
+            </section>
+          </div>
+
+          <footer className="page-footer">
+            <span>BACKCHECK</span>
+            <span>Prove the restore, not the promise.</span>
+          </footer>
+        </div>
+      </main>
+    </div>
   );
 }
 
