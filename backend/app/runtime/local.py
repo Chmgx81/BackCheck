@@ -15,6 +15,7 @@ import tempfile
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal
 
 from app.config import Settings
 from app.models import CleanupOutcome, CleanupStatus, validate_recovery_id
@@ -36,8 +37,8 @@ def _limit_text(data: bytes, limit: int = LOCAL_OUTPUT_LIMIT) -> str:
 
 
 class LocalRuntime:
-    mode = "local"
-    python_executable = sys.executable
+    mode: Literal["sprite", "local"] = "local"
+    python_executable: str = sys.executable
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings

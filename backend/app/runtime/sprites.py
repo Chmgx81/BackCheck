@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
 
 from app.config import Settings
 from app.models import CleanupOutcome, CleanupStatus, validate_recovery_id
+from app.redaction import sanitize as _sanitize
 from app.runtime.base import (
     CommandResult,
     ProvisionError,
@@ -23,18 +23,6 @@ from app.runtime.base import (
 
 FS_WRITE_MAX_BYTES = 16 * 1024 * 1024
 EXEC_OUTPUT_MAX_BYTES = 2 * 1024 * 1024
-SECRET_PATTERN = re.compile(r"(fm2_[A-Za-z0-9._~+/=-]+|Bearer\s+[A-Za-z0-9._~+/=-]+)")
-
-
-def _redact(text: str) -> str:
-    return SECRET_PATTERN.sub("[redacted]", text)
-
-
-def _sanitize(text: object, limit: int = 240) -> str:
-    cleaned = _redact(" ".join(str(text).split()))
-    if len(cleaned) > limit:
-        return cleaned[: limit - 3] + "..."
-    return cleaned
 
 
 def _json_or_first_line(text: str) -> Any:
@@ -71,8 +59,8 @@ def _extract_error_detail(payload: Any, *, fallback_code: object = None) -> str:
 
 
 class SpritesRuntime:
-    mode = "sprite"
-    python_executable = "python3"
+    mode: Literal["sprite", "local"] = "sprite"
+    python_executable: str = "python3"
 
     def __init__(self, settings: Settings, *, client: httpx.AsyncClient | None = None) -> None:
         token = settings.sprites_management_token
