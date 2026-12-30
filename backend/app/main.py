@@ -1,12 +1,96 @@
+"""BACKCHECK FastAPI application factory."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(
-    title="BACKCHECK API",
-    version="0.1.0",
-    description="Backup recovery verification orchestration API.",
-)
+from app import __version__
+from app.api.routes import router as api_router
+from app.box import BoxClient, BoxGatewayClient, LocalBoxClient
+from app.config import Settings, get_settings
+from app.fixtures import seed_local_box
+from app.orchestrator import Orchestrator
+from app.profiles import ProfileRegistry
+from app.runtime import LocalRuntime, RecoveryRuntime, SpritesRuntime
+from app.state import AppState
+from app.store import RunStore
+
+logger = logging.getLogger("backcheck")
 
 
-@app.get("/health", tags=["health"])
-async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "backcheck-api"}
+def build_box(settings: Settings) -> BoxClient:
+    if settings.resolved_mode == "local":
+        return LocalBoxClient(settings.backcheck_local_box_dir, settings)
+    return BoxGatewayClient(settings)
+
+
+def build_runtime(settings: Settings) -> RecoveryRuntime:
+    if settings.resolved_mode == "local":
+        return LocalRuntime(settings)
+    return SpritesRuntime(settings)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    resolved = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        resolved.ensure_data_dirs()
+        if resolved.resolved_mode == "local" and resolved.backcheck_auto_seed_local:
+            seed_local_box(resolved.backcheck_local_box_dir, resolved)
+        registry = ProfileRegistry(resolved.profiles_dir)
+        store = RunStore(resolved.backcheck_state_db)
+        store.initialize()
+        interrupted = store.recover_interrupted_runs()
+        if interrupted:
+            logger.warning(
+                "Marked %d interrupted run(s) as INCOMPLETE after restart", len(interrupted)
+            )
+        box = build_box(resolved)
+        runtime = build_runtime(resolved)
+        orchestrator = Orchestrator(
+            settings=resolved,
+            store=store,
+            box=box,
+            runtime=runtime,
+            registry=registry,
+        )
+        app.state.backcheck = AppState(
+            settings=resolved,
+            registry=registry,
+            store=store,
+            box=box,
+            runtime=runtime,
+            orchestrator=orchestrator,
+        )
+        logger.info("BACKCHECK %s started in %s runtime mode", __version__, resolved.resolved_mode)
+        try:
+            yield
+        finally:
+            await orchestrator.aclose()
+            await box.aclose()
+            await runtime.aclose()
+
+    app = FastAPI(
+        title="BACKCHECK API",
+        version=__version__,
+        description=(
+            "Recovery verification for SQLite backups: fetch from Box, restore in a "
+            "disposable Fly.io Sprite, check deterministically, and return a receipt."
+        ),
+        lifespan=lifespan,
+    )
+    app.include_router(api_router)
+
+    @app.get("/health", tags=["health"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "service": "backcheck-api"}
+
+    return app
+
+
+app = create_app()
