@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import StyledComponentsRegistry from "@/lib/StyledComponentsRegistry";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BACKCHECK — Prove your recovery works",
+  title: "BACKCHECK — Backup recovery test",
   description:
-    "Restore database backups in isolated environments and verify real application recovery.",
+    "Test whether a SQLite backup restores and whether the application can read it.",
   openGraph: {
-    title: "BACKCHECK — Prove your recovery works",
-    description:
-      "Don't trust your backup status. Prove that you can recover.",
+    title: "BACKCHECK — Backup recovery test",
+    description: "Restore a copy, run application checks, and save the evidence.",
     type: "website",
   },
 };
@@ -19,9 +17,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>
-        <StyledComponentsRegistry>{children}</StyledComponentsRegistry>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

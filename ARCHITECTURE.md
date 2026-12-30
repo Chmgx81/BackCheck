@@ -4,11 +4,13 @@
 
 ### Frontend
 - Next.js App Router + TypeScript.
-- Radix UI (`radix-ui`) for accessible dialogs, menus, tabs and tooltips.
-- `styled-components` for component styling. Use a StyleSheet registry in the App Router and keep styled-components UI in Client Components, following the current Next.js CSS-in-JS guidance.
-- `lucide-react` for icons.
-- D3 only for the recovery-history duration/success visualization if the MVP needs it.
+- Global CSS custom properties keep the recovery report's colors, spacing and focus styles in one place.
+- `lucide-react` for the few working icons in refresh, status and evidence links.
 - Next.js Metadata API for Open Graph tags.
+
+The screen is a single recovery report: backup list, latest result and check
+ledger, then a compact list of recent runs. It uses no dashboard sidebar or
+decorative status charts; the data and actions are the visual structure.
 
 Vue.js is not used because Next.js already provides the selected React application framework. Do not add Vue to the same frontend. jQuery, RxJS/ReactiveX and dc.js are excluded from the MVP because they do not solve a required workflow.
 

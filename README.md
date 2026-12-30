@@ -62,7 +62,7 @@ would call it healthy.
 
 ```text
 backend/   FastAPI orchestrator, SQLite run store, worker, fixtures, tests
-frontend/  Next.js dashboard (App Router, TypeScript, Radix, styled-components)
+frontend/  Next.js dashboard (App Router, TypeScript, CSS variables)
 ```
 
 Key backend modules:
@@ -113,10 +113,11 @@ The dashboard proxies its `/api` requests through the Next.js server, so the
 browser does not need a cross-origin API setting. Change `BACKCHECK_API_URL`
 in `frontend/.env.local` only when the backend runs at a different origin.
 
-The dashboard opens on the recovery desk. Choose **Verify backup** beside a
-supported file to watch its stages, deterministic checks, verdict, and receipt
-links. In local mode the page labels the local folder and subprocess explicitly;
-that mode is a development preview, not a Sprite isolation boundary.
+The dashboard asks one question: **Will this backup restore?** Choose
+**Test recovery** beside a supported file to watch the result, each check, the
+source hash and cleanup status, and the receipt links. In local mode it names
+the local folder and process; that mode does not prove Sprite isolation or Box
+delivery.
 
 ## Run it on Sprites
 
@@ -137,6 +138,15 @@ uv run pytest -q --cov --cov-report=term-missing
 
 CI runs these on every push and pull request, plus frontend lint, type check and
 build. The coverage gate fails below 75% branch coverage.
+
+Frontend checks:
+
+```bash
+cd frontend
+npm run lint
+npm run typecheck
+npm run build
+```
 
 ## Limits, stated plainly
 
