@@ -1,84 +1,139 @@
-# BACKCHECK Stack Pack
+# BACKCHECK
 
-This pack contains the revised BACKCHECK specification for the supplied frontend stack and Astral `uv` Python workflow.
+**Backups that look fine can still be unusable.** BACKCHECK fetches a SQLite
+backup from Box, restores it in a disposable Fly.io Sprite, then runs real
+database and application checks. It uploads a receipt and a report that show
+exactly what was verified, what failed, and what it could not prove.
 
-## Selected stack
+Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas) — a personal agent on
+Fly.io Sprites that uses the Box Sprites connector.
 
-- Frontend: Next.js App Router + TypeScript
-- UI primitives: Radix UI
-- Styling: styled-components
-- Icons: lucide-react
-- Charts: D3 (optional recovery-history visualization only)
-- Metadata: Next.js Metadata API / Open Graph
-- Backend: Python + FastAPI + HTTPX
-- Python tooling: Astral uv
-- Runtime/infrastructure: Fly.io Sprites 2
-- Connector: Box Sprites connector
-- Recovery database: SQLite
+## Why
 
-Vue.js, jQuery, RxJS/ReactiveX and dc.js are deliberately not included. Next.js and Vue.js are alternative frontend frameworks; this project selects Next.js rather than maintaining two frontend stacks.
+A backup job reporting success only proves a file was written. It does not prove
+the file restores, that SQLite considers it intact, or that the application can
+read the rows it needs. BACKCHECK tests the *recovery path* instead of trusting
+the backup job's status.
 
-## Backend setup with uv
+## What one run does
 
-From `backend/`:
-
-```bash
-uv python install 3.13
-uv python pin 3.13
-uv sync --group dev
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```mermaid
+flowchart LR
+    A[Pick backup<br/>in dashboard] --> B[Fetch from Box<br/>through connector]
+    B --> C[Hash source<br/>and stage copy]
+    C --> D[Create disposable<br/>Sprite bc-recovery-*]
+    D --> E[Restore copy and run<br/>worker inside Sprite]
+    E --> F[Collect evidence.json]
+    F --> G[Destroy Sprite]
+    G --> H[Re-hash source<br/>to prove unchanged]
+    H --> I[Compute verdict]
+    I --> J[Upload receipt.json<br/>and report.html to Box]
 ```
 
-Health check:
+Every run gets its own disposable Sprite named `bc-recovery-<recovery_id>`.
+That Sprite receives the backup copy, the verification profile, and the worker
+script — and **no** Box access, because the connector policy only permits
+resources whose name starts with `backcheck`.
+
+## Verdicts
+
+| Verdict | Meaning |
+| --- | --- |
+| `PASS` | Every required check passed and the source backup hash was unchanged. |
+| `FAIL` | A required check ran and failed. The receipt carries the real error. |
+| `INCOMPLETE` | A required check was skipped or missing, the platform errored, or delivery failed after a would-be pass. |
+| `UNSUPPORTED` | The file or profile is outside what BACKCHECK supports. |
+
+The verdict is computed from structured check results only. No model influences
+it.
+
+## Demo fixtures
+
+| Fixture | Expected | What it proves |
+| --- | --- | --- |
+| `demo_orders_healthy.sqlite` | `PASS` | Integrity, schema, row counts and app reads all agree. |
+| `demo_orders_corrupted.sqlite` | `FAIL` | Bytes overwritten mid-file; SQLite raises `database disk image is malformed`. |
+| `demo_orders_incomplete.sqlite` | `FAIL` | File is structurally valid but one order is missing; the app assertion names the exact mismatch. |
+
+The third fixture matters most: a checksum or `PRAGMA integrity_check` alone
+would call it healthy.
+
+## Layout
+
+```text
+backend/   FastAPI orchestrator, SQLite run store, worker, fixtures, tests
+frontend/  Next.js dashboard (App Router, TypeScript, Radix, styled-components)
+```
+
+Key backend modules:
+
+| Path | Role |
+| --- | --- |
+| `app/orchestrator.py` | End-to-end pipeline, verdict precedence, cleanup |
+| `app/runtime/sprites.py` | Disposable Sprite lifecycle (create, write, exec, destroy) |
+| `app/box/gateway.py` | Box connector gateway client |
+| `app/worker/worker.py` | Self-contained verification worker that runs in isolation |
+| `app/store.py` | Run and timeline persistence in SQLite |
+| `app/receipt.py` | Deterministic receipt JSON and HTML report |
+| `app/api/routes.py` | Dashboard API |
+
+## Run it locally
+
+Local mode runs the worker as a subprocess on your machine. It is a development
+aid, **not** an isolation boundary, and every receipt says so in its limitations.
+
+```bash
+cd backend
+uv python install 3.13
+uv sync --group dev
+cp .env.example .env          # then set BACKCHECK_MODE=local
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Check it:
 
 ```bash
 curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/api/status
 ```
 
-Run tests:
+On startup in local mode the three fixtures are seeded into `data/local_box/`,
+so you can select one and run it immediately.
+
+Frontend:
 
 ```bash
-uv run pytest
-uv run ruff check .
-```
-
-`pyproject.toml` defines dependencies. `uv.lock` locks resolved versions. `requirements.txt` is an export for tools/environments that still require pip-style requirements files; do not maintain it manually.
-
-Regenerate the export after changing dependencies:
-
-```bash
-uv export --format requirements.txt --no-dev --output-file requirements.txt
-```
-
-Update dependency resolution:
-
-```bash
-uv lock
-uv sync --group dev
-```
-
-## Frontend setup
-
-Use Node.js 22 LTS or another version supported by the selected Next.js release. From `frontend/`:
-
-```bash
+cd frontend
 npm install
-npm run dev
+npm run dev                   # http://localhost:3000
 ```
 
-Production checks:
+## Run it on Sprites
+
+Set `BACKCHECK_MODE=sprite` and provide `SPRITES_MANAGEMENT_TOKEN`. The
+recommended token is a child token scoped to the `bc-recovery-` prefix, so a
+leaked token cannot alter the orchestrator itself. See `backend/.env.example`
+for every setting and `ARCHITECTURE.md` for the trust boundaries.
+
+## Checks
 
 ```bash
-npm run typecheck
-npm run lint
-npm run build
+cd backend
+uv run ruff check app tests
+uv run ruff format --check app tests
+uv run mypy app
+uv run pytest -q --cov --cov-report=term-missing
 ```
 
-The initial page is only a visual scaffold. The real workflow must be wired to the Python API before it can be considered functional.
+CI runs these on every push and pull request, plus frontend lint, type check and
+build. The coverage gate fails below 75% branch coverage.
 
-## Important implementation notes
+## Limits, stated plainly
 
-- Do not invent Box connector gateway endpoints. Discover the connector and follow the `usage_snippet`/instructions returned by the active Sprite.
-- Keep Fly management credentials server-side and outside the recovery Sprite.
-- The initial demo is SQLite-only and uses three known fixtures: healthy, corrupted, and structurally valid but missing required application data.
-- A checksum or SQLite integrity check alone is not a successful recovery. The demo app must start and pass application-level assertions.
+- Backups larger than 16 MiB are rejected, because a file written into a
+  recovery Sprite must fit the Sprites `fs/write` limit.
+- BACKCHECK proves restorability, not freshness, schedule, or storage
+  redundancy.
+- Checks use a repository-owned verification profile and demo application; they
+  do not reproduce the production host, network, or full application surface.
+- The SQLite profile is the only supported backup type.

@@ -30,6 +30,20 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
 
+[tool.coverage.run]
+source = ["app"]
+branch = true
+# The recovery worker is executed as a subprocess inside the disposable
+# environment, so its lines are covered by the worker's own test suite
+# rather than by in-process coverage.
+omit = ["app/worker/*"]
+
+[tool.coverage.report]
+# The gate is a floor, not a target. Raise it as the pipeline tests grow.
+fail_under = 75
+skip_covered = true
+show_missing = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
