@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
+
+RECOVERY_ID_RE = re.compile(r"^rcv_[0-9a-f]{12}$")
+
+
+def new_recovery_id() -> str:
+    return f"rcv_{uuid4().hex[:12]}"
+
+
+def validate_recovery_id(value: str) -> str:
+    if not RECOVERY_ID_RE.match(value):
+        raise ValueError("Invalid recovery id")
+    return value
 
 
 def utc_now() -> datetime:
