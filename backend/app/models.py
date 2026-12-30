@@ -31,9 +31,21 @@ def iso_now() -> str:
     return utc_now().isoformat().replace("+00:00", "Z")
 
 
+def parse_iso(value: str) -> datetime:
+    """Parse an ISO-8601 timestamp produced by BACKCHECK into an aware datetime."""
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
 def duration_ms(started: datetime, ended: datetime | None = None) -> int:
     end = ended or utc_now()
     return max(0, int((end - started).total_seconds() * 1000))
+
+
+def duration_between_ms(started_iso: str, ended_iso: str) -> int:
+    return max(0, int((parse_iso(ended_iso) - parse_iso(started_iso)).total_seconds() * 1000))
 
 
 class RunStatus(StrEnum):
@@ -196,6 +208,7 @@ class CleanupOutcome(BaseModel):
 
 
 class TimelineEntry(BaseModel):
+    seq: int = 0
     stage: str
     message: str
     level: Literal["info", "warning", "error"] = "info"
