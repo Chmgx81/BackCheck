@@ -66,7 +66,12 @@ class RecoveryRuntime(Protocol):
     async def provision(self, recovery_id: str) -> RecoveryEnvironment: ...
 
     async def write_file(
-        self, env: RecoveryEnvironment, relative_path: str, data: bytes
+        self,
+        env: RecoveryEnvironment,
+        relative_path: str,
+        data: bytes,
+        *,
+        mode: Literal["0600", "0644"] = "0600",
     ) -> str: ...
 
     async def read_text(

@@ -516,11 +516,26 @@ class Orchestrator:
             RunStatus.RESTORING,
             f"Transferring worker, profile and backup to {env.name}",
         )
+        root = env.root.rstrip("/")
+        # Sprites fs/write uses a privileged file service. Create the working
+        # root through Sprite exec first so the recovery worker owns it and can
+        # create its evidence/work directories there.
+        prepared = await self.runtime.execute(env, ["mkdir", "-p", root], timeout_seconds=30)
+        if not prepared.ok:
+            detail = prepared.error or sanitize(prepared.stderr, 200) or "mkdir failed"
+            raise _StopRun(
+                Verdict.INCOMPLETE,
+                f"Could not prepare the recovery workspace: {detail}",
+                RunStatus.RESTORING,
+            )
         try:
             for name, content in ctx.worker_files.items():
-                await self.runtime.write_file(env, f"worker/{name}", content)
-            await self.runtime.write_file(env, "profile.json", ctx.profile_json)
-            await self.runtime.write_file(env, "backup.sqlite", ctx.backup_bytes)
+                await self.runtime.write_file(env, f"worker/{name}", content, mode="0644")
+            await self.runtime.write_file(env, "profile.json", ctx.profile_json, mode="0644")
+            # Recovery Sprites are private, single-purpose and disposable; the
+            # worker runs as a separate account from fs/write and must read the
+            # backup. No Box or Sprites credentials enter this environment.
+            await self.runtime.write_file(env, "backup.sqlite", ctx.backup_bytes, mode="0644")
         except RuntimeFileError as exc:
             raise _StopRun(
                 Verdict.INCOMPLETE,
@@ -528,7 +543,6 @@ class Orchestrator:
                 RunStatus.RESTORING,
             ) from exc
 
-        root = env.root.rstrip("/")
         argv = [
             self.runtime.python_executable,
             f"{root}/worker/worker.py",

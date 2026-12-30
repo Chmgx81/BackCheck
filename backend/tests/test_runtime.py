@@ -57,7 +57,6 @@ async def test_provision_sends_expected_body_and_reads_response(tmp_path: Path) 
         assert body == {
             "name": SPRITE_NAME,
             "start": True,
-            "labels": ["backcheck", "recovery"],
             "config": {
                 "max_cpus": 1,
                 "max_ram_gb": 1.0,
@@ -144,7 +143,12 @@ async def test_write_file_uses_fs_write_contract(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
         return httpx.Response(
-            200, json={"path": f"{EXPECTED_ROOT}/worker/worker.py", "size": 11, "mode": "0600"}
+            200,
+            json={
+                "path": request.url.params["path"],
+                "size": len(request.content),
+                "mode": request.url.params["mode"],
+            },
         )
 
     runtime = SpritesRuntime(
@@ -162,6 +166,9 @@ async def test_write_file_uses_fs_write_contract(tmp_path: Path) -> None:
     assert request.headers["content-type"] == "application/octet-stream"
     assert request.content == b"print('hi')"
     assert request.headers["authorization"] == f"Bearer {SECRET}"
+
+    await runtime.write_file(env, "worker/demo_app.py", b"print('demo')", mode="0644")
+    assert calls[1].url.params["mode"] == "0644"
 
 
 async def test_write_file_rejects_oversize_and_traversal_before_network(tmp_path: Path) -> None:
@@ -384,7 +391,9 @@ async def test_local_runtime_worker_roundtrip_and_cleanup(tmp_path: Path) -> Non
         "open('work/output.json', 'w').write(json.dumps({'echo': data, 'argv': sys.argv[1:]}))\n"
     )
     await runtime.write_file(env, "work/input.txt", b"hello")
-    await runtime.write_file(env, "work/run.py", script.encode())
+    assert (root / "work/input.txt").stat().st_mode & 0o777 == 0o600
+    await runtime.write_file(env, "work/run.py", script.encode(), mode="0644")
+    assert (root / "work/run.py").stat().st_mode & 0o777 == 0o644
     result = await runtime.execute(
         env, [runtime.python_executable, "work/run.py", "a", "b"], timeout_seconds=10
     )

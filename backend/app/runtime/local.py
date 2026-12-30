@@ -70,12 +70,19 @@ class LocalRuntime:
             raise RuntimeFileError("Recovery environment path escaped its root")
         return target
 
-    async def write_file(self, env: RecoveryEnvironment, relative_path: str, data: bytes) -> str:
+    async def write_file(
+        self,
+        env: RecoveryEnvironment,
+        relative_path: str,
+        data: bytes,
+        *,
+        mode: Literal["0600", "0644"] = "0600",
+    ) -> str:
         target = self._safe_path(env, relative_path)
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-            os.chmod(target, 0o600)
+            os.chmod(target, int(mode, 8))
         except OSError as exc:
             raise RuntimeFileError(f"Could not write {relative_path}: {exc}") from exc
         return str(target)

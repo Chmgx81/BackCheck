@@ -15,14 +15,16 @@ to know whether the app can recover from one.
 | Checks | SQLite integrity, required data, and a demo app read path |
 | Result | PASS, FAIL, INCOMPLETE, or UNSUPPORTED with a check-by-check report |
 | Stack | Next.js 16 · TypeScript · FastAPI · Python 3.13 · SQLite |
-| Current proof | Synthetic fixtures pass through the **local** demo |
-| Live platform | Sprite isolation and Box receipt delivery are not yet verified end to end |
+| Current proof | Local dashboard plus private Sprite/Box run of three synthetic fixtures: PASS / FAIL / FAIL |
+| Live platform | Each run created a disposable Sprite, verified the source hash, delivered its receipt and report to Box, then cleaned up |
 
 > [!WARNING]
 > **Keep this prototype local for now.** The API has no authentication or
 > rate limit. Do not expose it publicly: anyone who can reach it can queue
-> recovery work. Local mode uses a subprocess, not a security boundary, and
-> saves receipts locally instead of sending them to Box.
+> recovery work using the configured service credentials. Local mode uses a
+> subprocess, not a security boundary, and saves receipts locally instead of
+> sending them to Box. Private end-to-end proof does not make the unauthenticated
+> HTTP API safe to publish.
 
 ## How a check works
 
@@ -38,8 +40,9 @@ flowchart LR
 In the target configuration, BACKCHECK gets the source from Box through the
 Sprites connector, creates a disposable Sprite for the restore, and delivers
 the receipt back to Box. The restore Sprite receives no Box credential. The
-current local demo follows the same check logic but uses local files and a
-subprocess; that distinction is labeled in the UI and receipt.
+local dashboard follows the same check logic but uses local files and a
+subprocess; that distinction is labeled in the UI and receipt. The private
+Sprite/Box proof used repository-generated fixtures, not customer backups.
 
 ## Read the result
 

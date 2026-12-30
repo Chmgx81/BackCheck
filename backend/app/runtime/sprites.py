@@ -106,10 +106,11 @@ class SpritesRuntime:
         name = f"{self._settings.sprites_recovery_prefix}{recovery_id}"
         if len(name) > 64:
             raise ProvisionError("Recovery Sprite name would exceed the 64 byte platform limit")
+        # The recovery name prefix scopes inventory without needing the
+        # separate platform permission required to apply arbitrary labels.
         body: dict[str, Any] = {
             "name": name,
             "start": True,
-            "labels": ["backcheck", "recovery"],
             "config": {
                 "max_cpus": self._settings.sprites_recovery_max_cpus,
                 "max_ram_gb": self._settings.sprites_recovery_max_ram_gb,
@@ -161,7 +162,14 @@ class SpritesRuntime:
             backend=backend,
         )
 
-    async def write_file(self, env: RecoveryEnvironment, relative_path: str, data: bytes) -> str:
+    async def write_file(
+        self,
+        env: RecoveryEnvironment,
+        relative_path: str,
+        data: bytes,
+        *,
+        mode: Literal["0600", "0644"] = "0600",
+    ) -> str:
         parts = validate_relative_path(relative_path)
         if len(data) > FS_WRITE_MAX_BYTES:
             raise RuntimeFileError("File exceeds the 16 MiB Sprites fs/write limit.")
@@ -169,7 +177,7 @@ class SpritesRuntime:
         try:
             response = await self._client.put(
                 self._url(f"/sprites/{quote(env.name, safe='')}/fs/write"),
-                params={"path": remote_path, "mode": "0600", "mkdirParents": "true"},
+                params={"path": remote_path, "mode": mode, "mkdirParents": "true"},
                 headers=self._headers(content_type="application/octet-stream"),
                 content=data,
             )
