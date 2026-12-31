@@ -429,6 +429,11 @@ export default function Home() {
 
       <main className="workspace-main" id="overview">
         <header className="topbar">
+          <div className="topbar-context">
+            <span>Workspace</span>
+            <span aria-hidden="true">/</span>
+            <strong>Recovery checks</strong>
+          </div>
           <div className="topbar-actions">
             {!isLocal && (
               <span className={`connection-status ${liveConnectorReady ? "is-connected" : ""}`} role="status">
@@ -515,7 +520,7 @@ export default function Home() {
                 <button className="primary-action" type="submit" disabled={!selectedBackup || !canStartRun}>
                   {startingFileId ? <LoaderCircle size={15} className="spin" /> : null}
                   {startingFileId ? "Starting test…" : activeRun ? "A recovery test is running" : "Start recovery test"}
-                  {!startingFileId && !activeRun && <span aria-hidden="true">↗</span>}
+                  {!startingFileId && !activeRun && <ArrowUpRight size={15} aria-hidden="true" />}
                 </button>
               </form>
               <p className="source-note"><Check size={14} /> Your source backup is never changed. BACKCHECK tests a copy.</p>
@@ -530,10 +535,10 @@ export default function Home() {
                 </div>
               </div>
               <ol className="checkpoints-list">
-                <li><span>01</span><div><strong>Database integrity</strong><small>Can SQLite open the restored copy?</small></div></li>
-                <li><span>02</span><div><strong>Required data</strong><small>Are the expected records still there?</small></div></li>
-                <li><span>03</span><div><strong>Application health</strong><small>Can the app start and read its data?</small></div></li>
-                <li><span>04</span><div><strong>Evidence captured</strong><small>Are the result and source hash recorded?</small></div></li>
+                <li><span><Database size={15} aria-hidden="true" /></span><div><strong>Database integrity</strong><small>Can SQLite open the restored copy?</small></div></li>
+                <li><span><FileCheck2 size={15} aria-hidden="true" /></span><div><strong>Required data</strong><small>Are the expected records still there?</small></div></li>
+                <li><span><Check size={15} aria-hidden="true" /></span><div><strong>Application health</strong><small>Can the app start and read its data?</small></div></li>
+                <li><span><FileText size={15} aria-hidden="true" /></span><div><strong>Evidence captured</strong><small>Are the result and source hash recorded?</small></div></li>
               </ol>
             </section>
 
@@ -634,7 +639,7 @@ export default function Home() {
                     const selected = selectedBackup?.file_id === file.file_id;
                     return (
                       <li className={`backup-row ${selected ? "is-selected" : ""} ${file.supported ? "" : "is-unsupported"}`} key={file.file_id}>
-                        <span className="backup-file-icon" aria-hidden="true">DB</span>
+                        <span className="backup-file-icon" aria-hidden="true"><Database size={15} /></span>
                         <div className="backup-copy">
                           <div className="backup-name-line">
                             <h3 title={file.name}>{displayFileName(file.name)}</h3>
