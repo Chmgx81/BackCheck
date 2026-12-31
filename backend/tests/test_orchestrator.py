@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.box import LocalBoxClient
+from app.box import BoxUnavailableError, BoxUploadResult, LocalBoxClient
 from app.fixtures import (
     CORRUPTED_FILENAME,
     HEALTHY_FILENAME,
@@ -178,6 +178,75 @@ async def test_unsupported_backup_is_rejected_without_provisioning(services) -> 
     assert receipt["checks"] == []
     assert receipt["cleanup"]["status"] == "not_required"
     assert record.delivery_status == "uploaded"
+
+
+async def test_partial_delivery_rewrites_uploaded_report_to_incomplete(services) -> None:
+    settings, _store, _box, orchestrator = services
+    report_uploaded = False
+
+    class ReceiptUploadFailsOnce(LocalBoxClient):
+        async def upload_receipt(
+            self, name: str, content: bytes, *, content_type: str
+        ) -> BoxUploadResult:
+            nonlocal report_uploaded
+            if content_type == "application/json":
+                raise BoxUnavailableError("receipt upload unavailable")
+            result = await super().upload_receipt(name, content, content_type=content_type)
+            report_uploaded = True
+            return result
+
+    box = ReceiptUploadFailsOnce(settings.backcheck_local_box_dir, settings)
+    orchestrator.box = box
+    file_id = await _file_id(box, HEALTHY_FILENAME)
+    record = await _submit_and_wait(orchestrator, file_id)
+
+    assert report_uploaded is True
+    assert record.verdict is Verdict.INCOMPLETE
+    assert record.status is RunStatus.INCOMPLETE
+    assert record.delivery_status == "partial"
+    assert "receipt: receipt upload unavailable" in (record.delivery_error or "")
+    assert record.receipt_json is not None
+    assert json.loads(record.receipt_json)["final_status"] == Verdict.INCOMPLETE.value
+
+    _, receipts_dir = local_workspace_paths(settings.backcheck_local_box_dir, settings)
+    report_path = receipts_dir / report_filename(record.id)
+    report_html = report_path.read_text(encoding="utf-8")
+    assert "<h1>INCOMPLETE</h1>" in report_html
+    assert "receipt upload unavailable" in report_html
+
+
+async def test_failed_report_rewrite_records_delivery_warning(services) -> None:
+    settings, _store, _box, orchestrator = services
+
+    class ReportRewriteFails(LocalBoxClient):
+        async def upload_receipt(
+            self, name: str, content: bytes, *, content_type: str
+        ) -> BoxUploadResult:
+            if content_type == "application/json":
+                raise BoxUnavailableError("receipt upload unavailable")
+            return await super().upload_receipt(name, content, content_type=content_type)
+
+        async def replace_file(
+            self, file_id: str, name: str, content: bytes, *, content_type: str
+        ) -> BoxUploadResult:
+            if content_type.startswith("text/html"):
+                raise BoxUnavailableError("report replacement unavailable")
+            return await super().replace_file(file_id, name, content, content_type=content_type)
+
+    box = ReportRewriteFails(settings.backcheck_local_box_dir, settings)
+    orchestrator.box = box
+    record = await _submit_and_wait(orchestrator, await _file_id(box, HEALTHY_FILENAME))
+
+    assert record.verdict is Verdict.INCOMPLETE
+    assert record.delivery_status == "partial"
+    assert "receipt upload unavailable" in (record.delivery_error or "")
+    assert "report replacement unavailable" in (record.delivery_error or "")
+    assert record.receipt_json is not None
+    assert json.loads(record.receipt_json)["final_status"] == Verdict.INCOMPLETE.value
+
+    _, receipts_dir = local_workspace_paths(settings.backcheck_local_box_dir, settings)
+    report_path = receipts_dir / report_filename(record.id)
+    assert "<h1>PASS</h1>" in report_path.read_text(encoding="utf-8")
 
 
 async def test_unknown_profile_and_missing_file_are_rejected(services) -> None:

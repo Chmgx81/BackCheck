@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from pathlib import Path
@@ -112,6 +113,37 @@ async def test_discovery_is_cached_and_never_sends_authorization() -> None:
     assert all(
         str(c.url).startswith(GATEWAY_BASE) for c in calls if c.url.path != "/v1/gateway/list"
     )
+
+
+async def test_concurrent_first_requests_create_one_workspace_tree() -> None:
+    created: list[tuple[str, str]] = []
+    next_id = 100
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal next_id
+        path = request.url.path
+        if path == "/v1/gateway/list":
+            return httpx.Response(200, json=_discovery_payload())
+        if path.endswith("/items"):
+            return httpx.Response(200, json={"entries": [], "total_count": 0})
+        if path.endswith("/2.0/folders") and request.method == "POST":
+            body = json.loads(request.content)
+            name = body["name"]
+            parent_id = body["parent"]["id"]
+            created.append((parent_id, name))
+            next_id += 1
+            return httpx.Response(201, json={"id": str(next_id), "name": name})
+        raise AssertionError(f"unexpected request {request.method} {request.url}")
+
+    gateway = _gateway_client(handler)
+    results = await asyncio.gather(*(gateway.list_backups() for _ in range(10)))
+
+    assert results == [[] for _ in range(10)]
+    assert created == [
+        ("0", "BACKCHECK"),
+        ("101", "backups"),
+        ("101", "receipts"),
+    ]
 
 
 async def test_restricted_sprite_reports_clear_unavailable_status() -> None:

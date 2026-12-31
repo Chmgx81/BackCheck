@@ -8,6 +8,7 @@ credential for the calling Sprite.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -106,6 +107,7 @@ class BoxGatewayClient(BoxClient):
         )
         self._connection: GatewayConnection | None = None
         self._workspace: Workspace | None = None
+        self._workspace_lock = asyncio.Lock()
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -263,29 +265,35 @@ class BoxGatewayClient(BoxClient):
         if self._workspace is not None:
             return self._workspace
 
-        async def ensure_folder(parent_id: str, name: str) -> str:
-            for entry in await self._list_folder(parent_id):
-                if entry.entry_type == "folder" and entry.name == name:
-                    return entry.entry_id
-            created = await self._request_json(
-                "POST",
-                "/2.0/folders",
-                json={"name": name, "parent": {"id": parent_id}},
-            )
-            if not isinstance(created, dict) or not isinstance(created.get("id"), str):
-                raise BoxUnavailableError("Box folder creation returned an unexpected response.")
-            folder_id = validate_file_id(created["id"])
-            return folder_id
+        async with self._workspace_lock:
+            if self._workspace is not None:
+                return self._workspace
 
-        workspace_id = await ensure_folder("0", self._settings.box_workspace_folder)
-        backups_id = await ensure_folder(workspace_id, self._settings.box_backups_folder)
-        receipts_id = await ensure_folder(workspace_id, self._settings.box_receipts_folder)
-        self._workspace = Workspace(
-            workspace_id=workspace_id,
-            backups_id=backups_id,
-            receipts_id=receipts_id,
-        )
-        return self._workspace
+            async def ensure_folder(parent_id: str, name: str) -> str:
+                for entry in await self._list_folder(parent_id):
+                    if entry.entry_type == "folder" and entry.name == name:
+                        return entry.entry_id
+                created = await self._request_json(
+                    "POST",
+                    "/2.0/folders",
+                    json={"name": name, "parent": {"id": parent_id}},
+                )
+                if not isinstance(created, dict) or not isinstance(created.get("id"), str):
+                    raise BoxUnavailableError(
+                        "Box folder creation returned an unexpected response."
+                    )
+                folder_id = validate_file_id(created["id"])
+                return folder_id
+
+            workspace_id = await ensure_folder("0", self._settings.box_workspace_folder)
+            backups_id = await ensure_folder(workspace_id, self._settings.box_backups_folder)
+            receipts_id = await ensure_folder(workspace_id, self._settings.box_receipts_folder)
+            self._workspace = Workspace(
+                workspace_id=workspace_id,
+                backups_id=backups_id,
+                receipts_id=receipts_id,
+            )
+            return self._workspace
 
     async def list_backups(self) -> list[BoxFile]:
         workspace = await self._ensure_workspace()

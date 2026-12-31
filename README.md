@@ -38,13 +38,17 @@ flowchart LR
   E --> F[Receipt and report in Box]
 ```
 
+## Dashboard
+
+These captures show the current interface in local preview with synthetic backup fixtures. They demonstrate the desktop workspace and mobile navigation; they are separate from the private Box and Sprite evidence below.
+
+![Desktop dashboard with backup selection, verification steps, recent recovery runs, and a report](docs/assets/dashboard-demo.png)
+
+![Mobile dashboard with bottom navigation and the backup test form](docs/assets/dashboard-mobile.png)
+
 ## Verified private demo
 
-The screenshot below uses synthetic fixtures from the live Box workspace. The recorded workflow selected a healthy backup, ran it in a disposable Sprite, then selected a corrupted backup and showed its specific failure.
-
-Dashboard outcome counts are scoped to the latest 30 recovery runs returned by the API.
-
-![BACKCHECK dashboard showing Box connected, a healthy PASS, a corrupted FAIL, and the saved Box receipt state](docs/assets/dashboard-demo.png)
+The private workflow selected a healthy backup from the live Box workspace, ran it in a disposable Sprite, then selected a corrupted backup and showed its specific failure. Dashboard outcome counts are scoped to the latest 30 recovery runs returned by the API.
 
 | Fixture | Live result | Evidence |
 | --- | --- | --- |
@@ -127,7 +131,7 @@ backend/app/runtime/   Fly Sprite and local recovery environments
 backend/app/worker/    Fixed database and demo-app checks
 backend/tests/         Backend unit and API tests
 frontend/src/app/      Dashboard, styles, metadata, and app icon
-docs/assets/           README logo and synthetic-data dashboard screenshot
+docs/assets/           README logo and desktop/mobile synthetic-data dashboard captures
 ```
 
 More detail: [Architecture](ARCHITECTURE.md) · [Product brief](PRD.md) · [Security](docs/SECURITY.md).
@@ -137,6 +141,7 @@ More detail: [Architecture](ARCHITECTURE.md) · [Product brief](PRD.md) · [Secu
 - Only SQLite backups and the repository's Demo Orders verification profile are supported.
 - The 16 MiB file limit matches the current Sprite file-write limit.
 - A passing check proves only the selected checks. It does not prove backup freshness, scheduling, redundancy, or recovery of every production application.
+- Box cannot atomically update the separate JSON receipt and HTML report. If one upload succeeds, the other fails, and replacing the uploaded artifact also fails, the existing file can retain its earlier verdict text. The run is marked `INCOMPLETE` and stores the delivery error, but the files can disagree until repaired.
 - The HTTP API has no user authentication or rate limiting. Public deployment is blocked until both are added and tested.
 - The official Hack-mas form requires a public repository, a public demo URL, and a public social post tagging `@flydotio`. Those items have not been published or submitted.
 - No license has been selected. The GitHub repository remains private.

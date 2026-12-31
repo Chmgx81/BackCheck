@@ -893,6 +893,24 @@ class Orchestrator:
                 receipt = self._build_receipt(ctx, final_verdict, terminal, final_error)
                 receipt_json = render_receipt_json(receipt)
                 self._store_receipt(ctx, receipt_json)
+                if report_result is not None:
+                    try:
+                        report_html = render_report(receipt)
+                        report_result = await self.box.replace_file(
+                            report_result.file_id,
+                            report_name,
+                            report_html.encode("utf-8"),
+                            content_type="text/html; charset=utf-8",
+                        )
+                    except BoxError as exc:
+                        note = (
+                            "Could not update the uploaded report to the final verdict: "
+                            f"{sanitize(exc, 200)}"
+                        )
+                        delivery_error = f"{delivery_error}; {note}" if delivery_error else note
+                        self.store.add_event(
+                            ctx.run_id, RunStatus.UPLOADING.value, note, level="warning"
+                        )
                 if receipt_result is not None:
                     try:
                         receipt_result = await self.box.replace_file(
@@ -910,6 +928,7 @@ class Orchestrator:
                         self.store.add_event(
                             ctx.run_id, RunStatus.UPLOADING.value, note, level="warning"
                         )
+                if uploaded_count > 0:
                     uploaded_at = iso_now()
             elif delivery_status != "uploaded" and delivery_error:
                 self.store.add_event(
