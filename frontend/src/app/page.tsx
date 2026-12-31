@@ -34,6 +34,42 @@ type RunStatus =
   | "UNSUPPORTED";
 type Verdict = "PASS" | "FAIL" | "INCOMPLETE" | "UNSUPPORTED";
 
+type FixtureExpectation = {
+  fileName: string;
+  label: string;
+  kind: string;
+  order: number;
+  verdict: "PASS" | "FAIL";
+  explanation: string;
+};
+
+const DEMO_FIXTURES: FixtureExpectation[] = [
+  {
+    fileName: "demo_orders_healthy.sqlite",
+    label: "Healthy backup",
+    kind: "Complete orders",
+    order: 0,
+    verdict: "PASS",
+    explanation: "The required order data is present. All 13 database and app checks should pass.",
+  },
+  {
+    fileName: "demo_orders_corrupted.sqlite",
+    label: "Corrupted backup",
+    kind: "Damaged SQLite file",
+    order: 1,
+    verdict: "FAIL",
+    explanation: "The SQLite file is damaged. The integrity check should stop the run.",
+  },
+  {
+    fileName: "demo_orders_incomplete.sqlite",
+    label: "Incomplete backup",
+    kind: "One order is missing",
+    order: 2,
+    verdict: "FAIL",
+    explanation: "SQLite opens, but an order is missing. The app check should catch it.",
+  },
+];
+
 type Profile = {
   id: string;
   version: string;
@@ -227,6 +263,12 @@ function displayFileName(name: string): string {
   return name.replaceAll("_", " ").replace(/\.sqlite$/i, "");
 }
 
+function fixtureExpectationFor(name: string | null | undefined): FixtureExpectation | null {
+  if (!name) return null;
+  const fileName = name.split("/").at(-1)?.toLowerCase();
+  return DEMO_FIXTURES.find((fixture) => fixture.fileName === fileName) ?? null;
+}
+
 function BackcheckMark() {
   return (
     <svg className="brand-symbol" viewBox="0 0 48 48" aria-hidden="true">
@@ -358,13 +400,26 @@ export default function Home() {
   }, [selectedRunId, detailRetry]);
 
   const selectedProfile = data?.status.profiles[0];
+  const availableBackups = useMemo(
+    () =>
+      [...(data?.backups ?? [])].sort(
+        (left, right) =>
+          (fixtureExpectationFor(left.name)?.order ?? DEMO_FIXTURES.length) -
+          (fixtureExpectationFor(right.name)?.order ?? DEMO_FIXTURES.length),
+      ),
+    [data?.backups],
+  );
   const activeRun = useMemo(
     () => data?.runs.find((run) => isActive(run.status)) ?? null,
     [data?.runs],
   );
   const recentRuns = data?.runs.slice(0, 6) ?? [];
-  const supportedBackups = data?.backups.filter((file) => file.supported) ?? [];
+  const supportedBackups = availableBackups.filter((file) => file.supported);
   const selectedBackup = supportedBackups.find((file) => file.file_id === selectedFileId);
+  const selectedExpectation = fixtureExpectationFor(selectedBackup?.name);
+  const hasCompleteFixtureSet = DEMO_FIXTURES.every((fixture) =>
+    availableBackups.some((file) => fixtureExpectationFor(file.name)?.fileName === fixture.fileName),
+  );
   const canStartRun = Boolean(selectedProfile) && !activeRun && !startingFileId;
   const isLocal = data?.status.runtime_mode === "local";
   const liveConnectorReady = Boolean(data?.status.connector.connected && !isLocal);
@@ -507,7 +562,11 @@ export default function Home() {
                   {isLocal ? "Local preview" : data ? "Isolated test" : loadError ? "Runtime unavailable" : "Checking runtime"}
                 </span>
               </div>
-              <p className="panel-description">Choose a backup. BackCheck restores a copy and checks whether the application can read it.</p>
+              <p className="panel-description">
+                {isLocal
+                  ? "Choose a local sample backup. BackCheck checks a temporary copy, so the sample stays unchanged."
+                  : "Choose a sample backup from Box. BackCheck checks a temporary copy, so the source stays unchanged."}
+              </p>
               <form
                 className="start-form"
                 onSubmit={(event) => {
@@ -516,7 +575,7 @@ export default function Home() {
                 }}
               >
                 <label className="select-field">
-                  <span>Backup file</span>
+                  <span>Choose a sample backup</span>
                   <select
                     aria-label="Backup file to test"
                     value={selectedBackup?.file_id ?? ""}
@@ -530,7 +589,7 @@ export default function Home() {
                     )}
                     {supportedBackups.map((file) => (
                       <option key={file.file_id} value={file.file_id}>
-                        {displayFileName(file.name)} · {formatBytes(file.size_bytes)}
+                        {fixtureExpectationFor(file.name)?.label ?? displayFileName(file.name)} · {formatBytes(file.size_bytes)}
                       </option>
                     ))}
                   </select>
@@ -541,6 +600,17 @@ export default function Home() {
                   {!startingFileId && !activeRun && <ArrowUpRight size={15} aria-hidden="true" />}
                 </button>
               </form>
+              <p className="selection-expectation" role="status">
+                {selectedBackup && selectedExpectation ? (
+                  <><strong>Expected {selectedExpectation.verdict}.</strong> {selectedExpectation.explanation}</>
+                ) : selectedBackup ? (
+                  "No preset outcome for this backup. The report will show the checks that ran."
+                ) : hasCompleteFixtureSet ? (
+                  "Start with the healthy backup. The damaged file tests SQLite integrity; the incomplete one tests for missing order data."
+                ) : (
+                  "Choose a backup to see its checks and recovery result."
+                )}
+              </p>
               <p className="source-note"><Check size={14} /> Your source backup is never changed. BackCheck tests a copy.</p>
               {backupError && <p className="inline-warning" role="status">Could not refresh backups. The last loaded list is shown below.</p>}
               {detailError && !runDetail && <p className="run-error" role="alert"><CircleAlert size={15} /> {detailError}</p>}
@@ -640,8 +710,12 @@ export default function Home() {
             <section className="panel backups-panel" id="backups" aria-labelledby="backups-title">
               <div className="panel-heading">
                 <div>
-                  <h2 id="backups-title">Available backups</h2>
-                  <p className="panel-subtitle">Files in this workspace. Choose one above to start a test.</p>
+                  <h2 id="backups-title">Sample backups</h2>
+                  <p className="panel-subtitle">
+                    {hasCompleteFixtureSet
+                      ? "Each row is a different SQLite file: complete data, a damaged file, or one missing order."
+                      : "SQLite files in this workspace. Choose a supported file above to start a test."}
+                  </p>
                 </div>
                 <span className="panel-count">{loading ? "—" : data?.backups.length ?? 0}</span>
               </div>
@@ -651,20 +725,31 @@ export default function Home() {
                 <div className="empty-state" role="alert"><strong>Backups did not load.</strong><p>{backupError}</p><button type="button" onClick={() => void refreshDashboard()}>Try again</button></div>
               ) : data?.backups.length ? (
                 <ul className="backup-list">
-                  {data.backups.map((file) => {
+                  {availableBackups.map((file) => {
                     const selected = selectedBackup?.file_id === file.file_id;
+                    const expectation = fixtureExpectationFor(file.name);
                     return (
                       <li className={`backup-row ${selected ? "is-selected" : ""} ${file.supported ? "" : "is-unsupported"}`} key={file.file_id}>
                         <div className="backup-copy">
                           <div className="backup-name-line">
-                            <h3 title={file.name}>{displayFileName(file.name)}</h3>
-                            {file.name.startsWith("demo_orders_") && <span className="sample-label">Sample data</span>}
+                            <h3 title={file.name}>{expectation?.label ?? displayFileName(file.name)}</h3>
+                            {expectation && <span className="sample-label">Demo sample</span>}
                           </div>
-                          <p>{formatBytes(file.size_bytes)} <span aria-hidden="true">·</span> {formatDate(file.modified_at)}</p>
+                          <p>
+                            {expectation ? `${expectation.kind} · ` : ""}
+                            {formatBytes(file.size_bytes)} <span aria-hidden="true">·</span> {formatDate(file.modified_at)}
+                          </p>
+                          {expectation && <small className="backup-expectation">{expectation.explanation} Expected {expectation.verdict}.</small>}
                           {!file.supported && <small>{file.unsupported_reason ?? "This file is not supported by the active profile."}</small>}
                         </div>
                         {file.supported ? (
-                          <button className="select-backup-button" type="button" onClick={() => setSelectedFileId(file.file_id)} aria-pressed={selected}>
+                          <button
+                            className="select-backup-button"
+                            type="button"
+                            onClick={() => setSelectedFileId(file.file_id)}
+                            aria-label={`Select ${expectation?.label ?? displayFileName(file.name)}`}
+                            aria-pressed={selected}
+                          >
                             {selected ? "Selected" : "Select"}
                           </button>
                         ) : <span className="unsupported-label">Not supported</span>}
@@ -700,6 +785,7 @@ function RunResult({ detail, detailError, onRetry }: { detail: RunDetail; detail
   const sourceUnchanged = receipt?.source_verification?.unchanged;
   const cleanup = receipt?.cleanup?.status;
   const delivery = run.delivery.status;
+  const fixtureExpectation = fixtureExpectationFor(run.backup_name);
   const className = run.verdict ? `result-${run.verdict.toLowerCase()}` : "result-active";
 
   const proof = [
@@ -779,6 +865,13 @@ function RunResult({ detail, detailError, onRetry }: { detail: RunDetail; detail
         </div>
       )}
       {run.error && <p className="run-error" role="alert"><CircleAlert size={15} /> {run.error}</p>}
+
+      {fixtureExpectation && (
+        <div className="fixture-expectation">
+          <span>Sample expectation</span>
+          <p><strong>{fixtureExpectation.verdict}</strong> · {fixtureExpectation.explanation}</p>
+        </div>
+      )}
 
       <dl className="proof-lines" aria-label="Run guarantees">
         {proof.map((item) => (

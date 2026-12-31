@@ -232,10 +232,10 @@ def test_new_recovery_id_format() -> None:
 
 
 def test_redaction_helpers() -> None:
-    text = "auth=Bearer abc.def-123 token=fm2_abcdef_123456 tail"
+    text = "auth=Bearer abc.def-123 token=fm2_test tail"
     cleaned = redact(text)
     assert "abc.def-123" not in cleaned
-    assert "fm2_abcdef_123456" not in cleaned
+    assert "fm2_test" not in cleaned
     assert cleaned.count("[redacted]") == 2
     assert len(sanitize("word " * 500, 80)) == 80
     assert sanitize("a\n b\tc") == "a b c"

@@ -35,8 +35,21 @@ connector. The public demo runs on a Sprite and uses synthetic SQLite fixtures.
 
 **https://backcheck-b63gb.sprites.app/**
 
-Open it signed out, choose one of the three synthetic backups, and select
-**Start recovery test**.
+Open it signed out; the sample backups are ready to try. Choose **Healthy**
+and select **Start recovery test** to see a complete recovery pass. Then try
+**Corrupted** and **Incomplete** to compare the two failure reasons.
+
+### Watch the 37-second walkthrough
+
+[![BackCheck dashboard showing the three synthetic backup choices](docs/assets/dashboard-demo.png)](docs/assets/backcheck-demo.mp4)
+
+[Play the narrated walkthrough](docs/assets/backcheck-demo.mp4) ·
+[Read the transcript](docs/assets/backcheck-demo-transcript.md) ·
+[Captions (WebVTT)](docs/assets/backcheck-demo.vtt)
+
+This recording shows the real dashboard UI using local synthetic fixtures.
+It is a quick product walkthrough, not proof of a live Sprite or Box run; the
+live public demo and the verified Sprite + Box results are described below.
 
 ![BackCheck dashboard on the live public demo: three recent runs, healthy PASS report, receipt and report saved to Box](docs/assets/dashboard-demo.png)
 

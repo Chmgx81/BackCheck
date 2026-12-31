@@ -593,6 +593,17 @@ a {
   color: var(--muted);
 }
 
+.selection-expectation {
+  margin: 10px 0 0;
+  color: #c5c6be;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.selection-expectation strong {
+  color: #f7f6f1;
+}
+
 .inline-warning {
   margin: 9px 0 0;
   color: var(--incomplete);
@@ -937,6 +948,30 @@ a {
 
 .proof-pending dd {
   color: var(--muted);
+}
+
+.fixture-expectation {
+  margin: 10px 0 2px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--signal);
+  background: var(--paper);
+}
+
+.fixture-expectation > span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.fixture-expectation p {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.fixture-expectation strong {
+  font-weight: 700;
 }
 
 .checks-section {
@@ -1296,7 +1331,7 @@ a {
 .backup-name-line h3 {
   overflow: hidden;
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1312,7 +1347,7 @@ a {
   overflow: hidden;
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1323,6 +1358,12 @@ a {
   color: var(--failed);
   font-size: 11px;
   line-height: 1.4;
+}
+
+.backup-copy .backup-expectation {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .select-backup-button {
@@ -1771,12 +1812,12 @@ a {
 
   .backup-name-line h3 {
     max-width: 100%;
-    font-size: 11px;
+    font-size: 12px;
     white-space: normal;
   }
 
   .backup-copy p {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .select-backup-button {
