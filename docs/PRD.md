@@ -141,7 +141,7 @@ The Next.js dashboard displays:
 - Recovery history and receipt links.
 
 ### FR-09 — Agent orchestration
-The Python service coordinates explicit tools and a finite-state workflow. An LLM is optional and may summarize a failure in plain language, but it cannot execute unapproved commands, alter the test configuration, change deterministic results or generate evidence.
+The Python service coordinates explicit tools and a finite-state workflow. In the public synthetic demo, an optional LLM may map a natural-language request to one allowlisted fixture and prepare a plan for user confirmation. It cannot read backup contents, start a recovery without user confirmation, execute arbitrary commands, alter the test configuration, change deterministic results, or generate evidence. Without the model key, direct fixture selection remains available.
 
 ## 7. Non-functional requirements
 

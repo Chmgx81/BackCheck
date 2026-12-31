@@ -1,28 +1,31 @@
-# BackCheck demo narration
+# BackCheck walkthrough transcript
 
-Voice: ElevenLabs Grant, warm British voice; Eleven v4. This is the final video transcript. The raw TTS take's extra closing sentence is trimmed; no delivery directions are part of the spoken audio. Pauses between sections were placed during editing to match the app actions.
+**Video:** `backcheck-demo.mp4` (evidence copy: `workflow-elite-16x9.mp4`)
+**Length:** 37.4 seconds
+**Voice:** ElevenLabs Grant, warm British voice
+**Data and runtime:** synthetic SQLite fixtures in the local preview; the clip does not show a live Sprite or Box request.
 
-Here are three synthetic SQLite backups. Each row explains what is inside and what result to expect.
-
-The healthy copy passes all thirteen checks, and the app can read its required orders.
-
-The corrupted copy fails SQLite integrity because its database image is malformed.
-
-The incomplete copy opens in SQLite, but the app finds one missing order and fails its required-data check.
-
-This is a local synthetic preview.
+> A backup job can say complete while the app still cannot recover. BackCheck proves the restore, not the promise.
+>
+> This local preview uses three synthetic SQLite backups. The healthy copy passes all thirteen checks.
+>
+> The corrupted copy fails SQLite integrity.
+>
+> The incomplete copy opens, but the application check catches the missing order.
+>
+> BackCheck leaves the source unchanged and records the result. The connected Sprite and Box workflow is verified separately.
 
 ## Sync points
 
-| Video time | Screen action | Narration |
+| Video time | Narration | Visible app action |
 | --- | --- | --- |
-| 0:00–0:06.9 | Backup list and the three sample explanations | Three synthetic backups and expected outcomes |
-| 0:09–0:14.1 | Healthy backup result | Healthy copy passes 13/13 checks |
-| 0:18–0:19.2 | Start the corrupted backup run | Name the corrupted copy |
-| 0:20.3–0:24.5 | Corrupted backup failure report | Explain the SQLite integrity failure |
-| 0:25–0:26.3 | Select the incomplete backup | Name the incomplete copy |
-| 0:28–0:33.8 | Incomplete backup failure report | Explain the missing order and app check |
-| 0:34–0:36.6 | Incomplete failure remains visible | Label this as a local synthetic preview |
+| 0:00–0:08.5 | Recovery problem and BackCheck promise | The real dashboard opens cleanly; the healthy sample starts near the end of the line |
+| 0:08.5–0:16.0 | Local preview and healthy result | The real healthy result screen shows 13/13 PASS and an unchanged source hash |
+| 0:16.0–0:18.1 | Corrupted test begins | The sample changes to Corrupted and the actual test starts |
+| 0:18.1–0:22.0 | Corrupted database | The real report shows SQLite integrity failure and 1/13 checks passed |
+| 0:22.0–0:24.2 | Incomplete test begins | The sample changes to Incomplete and the actual test starts |
+| 0:24.2–0:29.9 | Missing application data | The real report shows the valid SQLite file failing its app-level expectation, 12/13 |
+| 0:29.9–0:37.4 | Source unchanged; separate connected workflow | The app's detailed report shows unchanged source, cleanup, receipt, and check evidence |
 
-The last caption and voice end before the 37.4-second video ends. The final
-report stays visible briefly with no extra narration.
+Captions are available in `backcheck-demo.vtt` and the evidence copy
+`workflow-elite-captions.vtt`.

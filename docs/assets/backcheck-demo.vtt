@@ -1,22 +1,16 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.920
-Here are three synthetic SQLite backups. Each row explains what is inside and what result to expect.
+00:00:00.000 --> 00:00:07.000
+A backup job can say complete while the app still cannot recover. BackCheck proves the restore, not the promise.
 
-00:00:09.000 --> 00:00:14.140
-The healthy copy passes all thirteen checks, and the app can read its required orders.
+00:00:08.500 --> 00:00:15.400
+This local preview uses three synthetic SQLite backups. The healthy copy passes all thirteen checks.
 
-00:00:18.000 --> 00:00:19.220
-The corrupted copy
+00:00:18.060 --> 00:00:21.060
+The corrupted copy fails SQLite integrity.
 
-00:00:20.300 --> 00:00:24.520
-fails SQLite integrity because its database image is malformed.
+00:00:25.160 --> 00:00:29.720
+The incomplete copy opens, but the application check catches the missing order.
 
-00:00:25.000 --> 00:00:26.300
-The incomplete copy
-
-00:00:28.000 --> 00:00:33.800
-opens in SQLite, but the app finds one missing order and fails its required-data check.
-
-00:00:34.000 --> 00:00:36.570
-This is a local synthetic preview.
+00:00:29.920 --> 00:00:36.960
+BackCheck leaves the source unchanged and records the result. The connected Sprite and Box workflow is verified separately.

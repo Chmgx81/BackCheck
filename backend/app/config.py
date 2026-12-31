@@ -36,11 +36,17 @@ class Settings(BaseSettings):
     backcheck_auto_seed_local: bool = True
     # Server-only bearer token required for Sprite/production and public-demo APIs.
     backcheck_api_token: SecretStr | None = None
+    # Optional server-only key for the constrained natural-language recovery
+    # planner. It never decides the verification verdict.
+    openrouter_api_key: SecretStr | None = None
+    openrouter_agent_model: str = "z-ai/glm-5.3:free"
     # Public synthetic demo: restrict data and runs to the three generated
     # fixtures and apply request/run caps. Allowed with local or Sprite runtime.
     backcheck_public_demo: bool = False
     backcheck_public_demo_requests_per_minute: int = Field(default=120, ge=1, le=1000)
     backcheck_public_demo_runs_per_hour: int = Field(default=5, ge=1, le=100)
+    backcheck_public_demo_agent_requests_per_hour: int = Field(default=10, ge=1, le=100)
+    backcheck_public_demo_max_agent_requests_per_day: int = Field(default=50, ge=1, le=1000)
     backcheck_public_demo_max_runs_per_day: int = Field(default=50, ge=1, le=1000)
     backcheck_public_demo_max_pending_runs: int = Field(default=2, ge=1, le=10)
 
@@ -84,6 +90,14 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_trailing_slash(cls, value: str) -> str:
         return value.rstrip("/")
+
+    @field_validator("openrouter_agent_model")
+    @classmethod
+    def _require_free_openrouter_model(cls, value: str) -> str:
+        model = value.strip()
+        if model != "openrouter/free" and not model.endswith(":free"):
+            raise ValueError("openrouter_agent_model must use a free model variant")
+        return model
 
     @field_validator("sprites_recovery_prefix")
     @classmethod

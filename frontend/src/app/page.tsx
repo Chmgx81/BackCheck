@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LoaderCircle,
   RotateCw,
+  Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -81,9 +82,18 @@ type StatusResponse = {
   runtime_mode: RuntimeMode;
   runtime_label: string;
   public_demo: boolean;
+  agent_available: boolean;
   connector: { connected: boolean; error: string | null };
   workspace: { workspace: string; backups: string; receipts: string };
   profiles: Profile[];
+};
+
+type AgentPlan = {
+  selected_file_id: string | null;
+  selected_fixture: "healthy" | "corrupted" | "incomplete" | null;
+  summary: string;
+  rationale: string;
+  model: string;
 };
 
 type Backup = {
@@ -292,6 +302,10 @@ export default function Home() {
   const [detailRetry, setDetailRetry] = useState(0);
   const [startingFileId, setStartingFileId] = useState<string | null>(null);
   const [selectedFileId, setSelectedFileId] = useState("");
+  const [agentRequest, setAgentRequest] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState("overview");
 
   const refreshDashboard = useCallback(async () => {
@@ -424,6 +438,32 @@ export default function Home() {
   const isLocal = data?.status.runtime_mode === "local";
   const liveConnectorReady = Boolean(data?.status.connector.connected && !isLocal);
   const workspace = data?.status.workspace;
+
+  function selectBackup(fileId: string) {
+    setSelectedFileId(fileId);
+    setAgentPlan(null);
+    setAgentError(null);
+  }
+
+  async function askAgent() {
+    const request = agentRequest.trim();
+    if (request.length < 3 || agentBusy || !data?.status.agent_available) return;
+    setAgentBusy(true);
+    setAgentPlan(null);
+    setAgentError(null);
+    try {
+      const plan = await apiRequest<AgentPlan>("/api/agent/plan", {
+        method: "POST",
+        body: JSON.stringify({ request }),
+      });
+      setAgentPlan(plan);
+      if (plan.selected_file_id) setSelectedFileId(plan.selected_file_id);
+    } catch (error) {
+      setAgentError(error instanceof Error ? error.message : "BackCheck could not make a plan.");
+    } finally {
+      setAgentBusy(false);
+    }
+  }
 
   async function startRecovery(file: Backup) {
     if (!selectedProfile || !file.supported || !canStartRun) return;
@@ -567,6 +607,45 @@ export default function Home() {
                   ? "Choose a local sample backup. BackCheck checks a temporary copy, so the sample stays unchanged."
                   : "Choose a sample backup from Box. BackCheck checks a temporary copy, so the source stays unchanged."}
               </p>
+              {data?.status.agent_available && (
+                <form
+                  className="agent-planner"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void askAgent();
+                  }}
+                >
+                  <label htmlFor="agent-request">Ask BackCheck what to test</label>
+                  <div className="agent-planner-row">
+                    <input
+                      id="agent-request"
+                      value={agentRequest}
+                      onChange={(event) => {
+                        setAgentRequest(event.target.value);
+                        setAgentPlan(null);
+                        setAgentError(null);
+                      }}
+                      maxLength={500}
+                      placeholder="Test the incomplete backup"
+                      disabled={agentBusy || Boolean(activeRun)}
+                    />
+                    <button type="submit" disabled={agentBusy || agentRequest.trim().length < 3 || Boolean(activeRun)}>
+                      {agentBusy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
+                      {agentBusy ? "Planning…" : "Make a plan"}
+                    </button>
+                  </div>
+                  <p>Your request and synthetic sample descriptions go to OpenRouter’s free model. Don’t include secrets or customer details. Review the plan, then start the run yourself.</p>
+                  {agentPlan && (
+                    <div className="agent-plan-result" role="status">
+                      <strong>{agentPlan.summary}</strong>
+                      <span>{agentPlan.rationale}</span>
+                      <small>Planned with {agentPlan.model}</small>
+                      {agentPlan.selected_fixture === null && <span>Choose a sample below to continue.</span>}
+                    </div>
+                  )}
+                  {agentError && <p className="agent-plan-error" role="alert">{agentError}</p>}
+                </form>
+              )}
               <form
                 className="start-form"
                 onSubmit={(event) => {
@@ -580,7 +659,7 @@ export default function Home() {
                     aria-label="Backup file to test"
                     value={selectedBackup?.file_id ?? ""}
                     disabled={supportedBackups.length === 0 || Boolean(activeRun) || Boolean(startingFileId)}
-                    onChange={(event) => setSelectedFileId(event.target.value)}
+                    onChange={(event) => selectBackup(event.target.value)}
                   >
                     {supportedBackups.length > 0 ? (
                       <option value="">Choose a backup to test</option>
@@ -746,7 +825,7 @@ export default function Home() {
                           <button
                             className="select-backup-button"
                             type="button"
-                            onClick={() => setSelectedFileId(file.file_id)}
+                            onClick={() => selectBackup(file.file_id)}
                             aria-label={`Select ${expectation?.label ?? displayFileName(file.name)}`}
                             aria-pressed={selected}
                           >

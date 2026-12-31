@@ -42,11 +42,22 @@ class PublicDemoRateLimiter:
 
     _MAX_TRACKED_IPS = 4096
 
-    def __init__(self, *, requests_per_minute: int, runs_per_hour: int) -> None:
+    def __init__(
+        self,
+        *,
+        requests_per_minute: int,
+        runs_per_hour: int,
+        agent_requests_per_hour: int = 10,
+        max_agent_requests_per_day: int = 50,
+    ) -> None:
         self._requests_per_minute = requests_per_minute
         self._runs_per_hour = runs_per_hour
+        self._agent_requests_per_hour = agent_requests_per_hour
+        self._max_agent_requests_per_day = max_agent_requests_per_day
         self._request_events: dict[str, deque[float]] = {}
         self._run_events: dict[str, deque[float]] = {}
+        self._agent_events: dict[str, deque[float]] = {}
+        self._global_agent_events: deque[float] = deque()
         self._last_prune = 0.0
         self._lock = asyncio.Lock()
 
@@ -55,6 +66,7 @@ class PublicDemoRateLimiter:
         request: Request,
         *,
         run_submission: bool = False,
+        agent_submission: bool = False,
         count_request: bool = True,
     ) -> int | None:
         """Record one request, or return retry seconds when the caller is limited."""
@@ -71,6 +83,10 @@ class PublicDemoRateLimiter:
             run_events = self._run_events.get(key)
             if run_events is not None:
                 self._discard_before(run_events, now - 3600)
+            agent_events = self._agent_events.get(key)
+            if agent_events is not None:
+                self._discard_before(agent_events, now - 3600)
+            self._discard_before(self._global_agent_events, now - 86400)
 
             if (
                 count_request
@@ -80,6 +96,17 @@ class PublicDemoRateLimiter:
                 return self._retry_after(request_events[0], now, 60)
             if run_submission and run_events and len(run_events) >= self._runs_per_hour:
                 return self._retry_after(run_events[0], now, 3600)
+            if (
+                agent_submission
+                and agent_events
+                and len(agent_events) >= self._agent_requests_per_hour
+            ):
+                return self._retry_after(agent_events[0], now, 3600)
+            if (
+                agent_submission
+                and len(self._global_agent_events) >= self._max_agent_requests_per_day
+            ):
+                return self._retry_after(self._global_agent_events[0], now, 86400)
             if (
                 count_request
                 and request_events is None
@@ -91,6 +118,9 @@ class PublicDemoRateLimiter:
                 self._request_events.setdefault(key, deque()).append(now)
             if run_submission:
                 self._run_events.setdefault(key, deque()).append(now)
+            if agent_submission:
+                self._agent_events.setdefault(key, deque()).append(now)
+                self._global_agent_events.append(now)
             return None
 
     @staticmethod
@@ -126,6 +156,10 @@ class PublicDemoRateLimiter:
         for events in self._run_events.values():
             self._discard_before(events, now - 3600)
         self._run_events = {key: events for key, events in self._run_events.items() if events}
+        for events in self._agent_events.values():
+            self._discard_before(events, now - 3600)
+        self._agent_events = {key: events for key, events in self._agent_events.items() if events}
+        self._discard_before(self._global_agent_events, now - 86400)
 
 
 def _has_valid_bearer(request: Request, expected: SecretStr | None) -> bool:
@@ -148,4 +182,6 @@ def demo_limiter(settings: Settings) -> PublicDemoRateLimiter:
     return PublicDemoRateLimiter(
         requests_per_minute=settings.backcheck_public_demo_requests_per_minute,
         runs_per_hour=settings.backcheck_public_demo_runs_per_hour,
+        agent_requests_per_hour=settings.backcheck_public_demo_agent_requests_per_hour,
+        max_agent_requests_per_day=settings.backcheck_public_demo_max_agent_requests_per_day,
     )

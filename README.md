@@ -47,9 +47,12 @@ and select **Start recovery test** to see a complete recovery pass. Then try
 [Read the transcript](docs/assets/backcheck-demo-transcript.md) ·
 [Captions (WebVTT)](docs/assets/backcheck-demo.vtt)
 
-This recording shows the real dashboard UI using local synthetic fixtures.
-It is a quick product walkthrough, not proof of a live Sprite or Box run; the
-live public demo and the verified Sprite + Box results are described below.
+This pitch-first cut opens on the real dashboard and shows three local
+synthetic outcomes: a healthy `PASS`, a corrupted SQLite `FAIL`, and an
+application-data `FAIL`. The screenshots are real app result screens, and the
+action segments show the test flow. It is a local preview, not proof of a live
+Sprite or Box run; the live public demo and verified Sprite + Box results are
+described below. The clip does not show the optional natural-language planner.
 
 ![BackCheck dashboard on the live public demo: three recent runs, healthy PASS report, receipt and report saved to Box](docs/assets/dashboard-demo.png)
 
@@ -93,6 +96,21 @@ responses; and axe reported 0 WCAG A/AA violations at 1440 px and 360 px.
 
 The verdict is computed from structured checks. No model decides whether a
 backup passes.
+
+### The recovery agent
+
+The code includes an optional OpenRouter planner using the free
+`z-ai/glm-5.3:free` model. It maps a short request to one of the three synthetic
+samples and asks you to review the choice. You must still press **Start
+recovery test**. The model cannot start a run, read a backup, change checks, or
+decide the verdict. Only the request and fixed synthetic sample descriptions
+are sent to OpenRouter; backup contents and private filenames are never sent.
+The public Sprite currently has no OpenRouter key, and the planner changes
+described here are local and not in that deployment. Free inference can be
+rate-limited or return an unusable response; the app then keeps direct sample
+selection available. The server caps planning at 10 requests per hour per IP
+and 50 per day globally. Set `OPENROUTER_API_KEY` only in the backend
+environment to enable it; do not put it in a `NEXT_PUBLIC_*` variable.
 
 ```mermaid
 flowchart LR
@@ -234,8 +252,9 @@ More detail: [Architecture](docs/ARCHITECTURE.md) · [Product spec](docs/PRD.md)
   also fails, the existing file can retain its earlier verdict text. The run is
   marked `INCOMPLETE` and records the delivery error, but stored files can
   disagree until repaired.
-- AI coding assistance was used. The interface does not use an LLM to decide
-  verdicts.
+- AI coding assistance was used. An optional OpenRouter planner can suggest a
+  synthetic sample, but deterministic checks alone decide verdicts. It is not
+  configured on the current public Sprite.
 
 ## Attribution and license
 

@@ -10,9 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from app import __version__
+from app.agent import FIXTURE_TARGETS, AgentModelError, plan_recovery
 from app.backup_rules import backup_unsupported_reason
 from app.box import BoxError, BoxUnavailableError
 from app.models import (
+    AgentPlanRequest,
+    AgentPlanResponse,
     BackupItem,
     BackupListResponse,
     BoxConnectionInfo,
@@ -87,6 +90,11 @@ async def status(request: Request) -> StatusResponse:
         runtime_mode=state.runtime.mode,
         runtime_label=runtime_label,
         public_demo=settings.backcheck_public_demo,
+        agent_available=bool(
+            settings.backcheck_public_demo
+            and settings.openrouter_api_key
+            and settings.openrouter_api_key.get_secret_value().strip()
+        ),
         connector=connector,
         workspace=BoxWorkspaceInfo(
             workspace=settings.box_workspace_folder,
@@ -99,6 +107,65 @@ async def status(request: Request) -> StatusResponse:
             health_check_timeout_seconds=settings.health_check_timeout_seconds,
         ),
         profiles=state.registry.summaries(),
+    )
+
+
+@router.post("/agent/plan", response_model=AgentPlanResponse)
+async def plan_agent_recovery(payload: AgentPlanRequest, request: Request) -> AgentPlanResponse:
+    state = get_state(request)
+    settings = state.settings
+    if not settings.backcheck_public_demo:
+        raise HTTPException(status_code=404, detail="The recovery planner is unavailable.")
+    api_key = (
+        settings.openrouter_api_key.get_secret_value().strip()
+        if settings.openrouter_api_key is not None
+        else ""
+    )
+    if not api_key:
+        raise HTTPException(status_code=503, detail="The recovery planner is not configured.")
+    limiter: PublicDemoRateLimiter | None = request.app.state.public_demo_limiter
+    if limiter is not None:
+        retry_after = await limiter.check(request, agent_submission=True, count_request=False)
+        if retry_after is not None:
+            raise HTTPException(
+                status_code=429,
+                detail="The agent planning limit was reached. Try again later.",
+                headers={"Retry-After": str(retry_after)},
+            )
+    try:
+        files = await state.box.list_backups()
+    except BoxError as exc:
+        raise _box_error(exc) from exc
+    names = [item.name for item in files if item.name in FIXTURE_TARGETS]
+    try:
+        plan = await plan_recovery(
+            payload.request,
+            names,
+            api_key=api_key,
+            model=settings.openrouter_agent_model,
+        )
+    except AgentModelError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    selected_fixture = plan.target if plan.target != "clarify" else None
+    selected_file_id = None
+    if selected_fixture is not None:
+        selected_name = next(
+            (name for name in names if FIXTURE_TARGETS.get(name) == selected_fixture), None
+        )
+        selected_file_id = next(
+            (item.file_id for item in files if item.name == selected_name), None
+        )
+        if selected_file_id is None:
+            raise HTTPException(
+                status_code=409,
+                detail="That sample is no longer available. Refresh backups and try again.",
+            )
+    return AgentPlanResponse(
+        selected_file_id=selected_file_id,
+        selected_fixture=selected_fixture,
+        summary=plan.summary,
+        rationale=plan.rationale,
+        model=plan.model,
     )
 
 

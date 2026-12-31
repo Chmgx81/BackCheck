@@ -493,6 +493,94 @@ a {
   color: #ff875a;
 }
 
+.agent-planner {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid #454640;
+  border-radius: var(--radius-control);
+  background: #262722;
+}
+
+.agent-planner > label {
+  color: #f7f6f1;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.agent-planner-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.agent-planner-row input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid #55564e;
+  border-radius: var(--radius-control);
+  background: #1d1e1a;
+  color: #f7f6f1;
+  font-size: 12px;
+}
+
+.agent-planner-row input::placeholder {
+  color: #aaa99f;
+}
+
+.agent-planner-row button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid #50514a;
+  border-radius: var(--radius-control);
+  background: #343530;
+  color: #f7f6f1;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.agent-planner-row button:hover:not(:disabled) {
+  border-color: var(--signal);
+}
+
+.agent-planner-row button:disabled {
+  color: #aaa99f;
+  cursor: not-allowed;
+}
+
+.agent-planner > p,
+.agent-plan-result > span {
+  margin: 0;
+  color: #c5c6be;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.agent-plan-result {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #454640;
+}
+
+.agent-plan-result > strong {
+  color: #f7f6f1;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.agent-planner > .agent-plan-error {
+  color: #ffb5a5;
+}
+
 .start-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(190px, 0.7fr);

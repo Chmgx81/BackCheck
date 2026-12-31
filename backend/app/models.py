@@ -381,6 +381,7 @@ class StatusResponse(BaseModel):
     runtime_mode: Literal["sprite", "local"]
     runtime_label: str
     public_demo: bool = False
+    agent_available: bool = False
     connector: BoxConnectionInfo
     workspace: BoxWorkspaceInfo
     limits: RuntimeLimits
@@ -404,6 +405,18 @@ class RunCreateRequest(BaseModel):
     file_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     profile_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class AgentPlanRequest(BaseModel):
+    request: str = Field(min_length=3, max_length=500)
+
+
+class AgentPlanResponse(BaseModel):
+    selected_file_id: str | None
+    selected_fixture: Literal["healthy", "corrupted", "incomplete"] | None
+    summary: str
+    rationale: str
+    model: str
 
 
 class ErrorResponse(BaseModel):

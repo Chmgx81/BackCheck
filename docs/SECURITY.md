@@ -23,6 +23,15 @@ mode can run the same workflow with strict fixture allowlists and usage caps.
   creation, history, receipts, reports, and idempotent replays to those three
   fixture names and `demo_orders` profile; the Box workspace is controlled by
   the project owner and contains only the seeded demo backups.
+- The optional public-demo planner sends the user's short request and fixed
+  synthetic fixture labels to OpenRouter's `z-ai/glm-5.3:free` model. It is
+  disabled unless `OPENROUTER_API_KEY` is set on the server, limited to 10
+  requests per client IP per hour and 50 requests per day globally, and cannot
+  access backup bytes or private Box file names. Its structured output is
+  checked against the three fixture choices. The user confirms the selected
+  sample before a recovery starts; deterministic checks alone compute the
+  verdict. The model's `:free` variant is rate limited by OpenRouter. Requests
+  ask OpenRouter to route only to providers that deny data collection.
 - Public demo limits default to 120 requests per minute and 5 recovery
   submissions per hour per client IP, 50 runs per UTC day globally, and 2
   active runs globally. The live Sprite overrides these to 3 runs per hour per
