@@ -49,15 +49,21 @@ No ORM or external database is required for the MVP. SQLite stores job metadata 
   `BACKCHECK_MODE=local`.
 - The public Sprite deployment runs both processes from one server-side `.env`
   through `scripts/start-sprite-app.sh` on the Sprite `http` service. The Sprite
-  wakes on demand; no separate Fly app or Docker host is required.
+  wakes on demand; no separate Fly app or Docker host is required. The release
+  archive is built by `scripts/build-sprite-release.sh`.
 - Public demo mode (`BACKCHECK_PUBLIC_DEMO=true`) restricts API data and runs
   to the three synthetic Demo Orders fixtures and applies request and run caps.
+  The deployed Sprite uses 120 requests/minute per IP, 3 runs/hour per IP, 60
+  runs/day globally, and 1 active run, with a dedicated state database and
+  receipts folder under `data/public-*`.
 
-The private production-built UI flow was verified against a FastAPI service on
-an org-authenticated Sprite on 2026-12-31. The UI itself was served locally;
-that run was not a public web deployment. The public deployment uses the same
-Sprite and Box integration with public-demo limits and a dedicated state
-database.
+The pre-deployment private integration run verified the production-built UI
+against a FastAPI service on an org-authenticated Sprite on 2026-12-31. The
+same Sprite and Box integration is now live at
+`https://backcheck-b63gb.sprites.app/` with public-demo limits, the Next.js
+proxy, and a dedicated state database. The public deployment was verified
+signed out with all three fixtures, real disposable recovery Sprites, and Box
+receipt/report delivery on 2026-12-31.
 
 ## Trust boundaries
 

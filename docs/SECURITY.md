@@ -25,10 +25,12 @@ mode can run the same workflow with strict fixture allowlists and usage caps.
   the project owner and contains only the seeded demo backups.
 - Public demo limits default to 120 requests per minute and 5 recovery
   submissions per hour per client IP, 50 runs per UTC day globally, and 2
-  active runs globally. Each limit can be lowered or raised with documented
-  environment variables. Request/run counters are in memory; run totals and
-  active work also use the SQLite state store. This requires one API process
-  and one instance. Use a shared rate-limit store before scaling horizontally.
+  active runs globally. The live Sprite overrides these to 3 runs per hour per
+  IP, 60 runs per UTC day globally, and 1 active run. Each limit can be lowered
+  or raised with documented environment variables. Request/run counters are in
+  memory; run totals and active work also use the SQLite state store. This
+  requires one API process and one instance. Use a shared rate-limit store
+  before scaling horizontally.
 - Public demo runs use a dedicated state database. Startup marks an empty
   database as public-demo-only and refuses to reuse a database with other run
   history or a different mode marker.
@@ -36,9 +38,11 @@ mode can run the same workflow with strict fixture allowlists and usage caps.
   (`X-Backcheck-Client-IP`) only together with its server-added bearer token.
   The backend trusts that header only when the bearer token is valid. The proxy
   prefers `Fly-Client-IP` and falls back to the first `X-Forwarded-For` entry on
-  other hosts. The public deployment must verify at the real ingress that these
-  headers cannot be spoofed to evade per-IP limits; global caps still bound
-  abuse if they can.
+  other hosts. At the live public ingress on 2026-12-31, rotating spoofed
+  `Fly-Client-IP` values and rotating spoofed `X-Forwarded-For` values each
+  still returned 120 `200` responses followed by `429` on request 121, so the
+  spoofed headers did not create separate per-IP buckets. Global daily and
+  active-run caps remain in force as a second bound on abuse.
 - Box credentials stay in the Sprites connector. The orchestration Sprite's
   scoped management token stays in its server environment, and the launcher
   sources one server-side `.env` for both processes. Recovery Sprites receive
@@ -60,6 +64,35 @@ mode can run the same workflow with strict fixture allowlists and usage caps.
   verdict text. The run is marked `INCOMPLETE` with a delivery error; the
   behavior is covered by regression tests.
 
+## Live deployment verification
+
+The public demo at `https://backcheck-b63gb.sprites.app/` was verified signed
+out on 2026-12-31:
+
+- Only Next.js listens publicly (`0.0.0.0:8080`); FastAPI listens on
+  `127.0.0.1:8000`. `GET /health` on the public host returns the Next.js 404,
+  not the backend health endpoint.
+- Page and API responses carry the security headers above; API responses carry
+  `Cache-Control: no-store`; `X-Powered-By` is absent. A 17 KiB request through
+  the proxy returned `413`.
+- The first three live runs (healthy PASS 13/13, corrupted FAIL 1/13,
+  incomplete FAIL 12/13) preserved source hashes, destroyed all recovery
+  Sprites, and uploaded receipts/reports to Box. The fourth run in the hour
+  returned `429` with `Retry-After`, and the UI displayed the limit message.
+- The real API token was checked in memory against HTML, browser storage,
+  cookies, resource URLs, inline/external client bundles, and API/receipt/report
+  responses; it appeared nowhere.
+- Both spoofed-header tests described above were blocked at request 121.
+- Automated axe checks reported 0 WCAG A/AA violations and 0 incomplete results
+  at 1440 px and 360 px; browser console and page errors were empty.
+
+Residual limits: the rate limiter is in-process, so restarting the Sprite
+resets per-IP and per-minute counters (SQLite retains run totals and active
+work). The spoof tests used one client network; they show spoofed headers did
+not evade the bucket, not behavior across independent client networks. The demo
+is synthetic-only and has no Web Application Firewall or DDoS guarantee beyond
+the platform defaults.
+
 ## Deployment requirements
 
 1. Keep the service token server-side and use a strong random value. Never
@@ -71,7 +104,9 @@ mode can run the same workflow with strict fixture allowlists and usage caps.
    private `/api` directly.
 3. Seed the three canonical synthetic fixtures into the Box backups folder
    before opening the demo. The public list and run creation reject other
-   names.
+   names. The live Box folder is `BackCheck Demo` because Box treats folder
+   names case-insensitively and a pre-existing legacy `BACKCHECK` folder was
+   left untouched.
 4. Verify the public URL signed out: request limits, run limits, dashboard
    states, receipt/report links, source-hash verification, cleanup, and Box
    delivery. Also confirm the browser never receives the API token.

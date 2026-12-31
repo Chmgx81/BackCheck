@@ -1,9 +1,9 @@
 # BackCheck — Product Requirements & Technical Specification
 
 **Version:** 1.1  
-**Status:** Hack-mas MVP specification  
+**Status:** Shipped Hack-mas 2026 MVP  
 **Product:** BackCheck  
-**Tagline:** Don't trust your backup status. Prove your recovery.  
+**Tagline:** Prove the restore, not the promise.  
 **Competition runtime:** Fly.io Sprites 2  
 **Required partner integration:** Box Sprites connector  
 **Initial recovery format:** SQLite  
