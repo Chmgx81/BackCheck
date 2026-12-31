@@ -17,6 +17,8 @@
   --incomplete-wash: #f3ecdc;
   --sidebar: #171916;
   --sidebar-muted: #c4c5bd;
+  --radius-control: 8px;
+  --radius-panel: 12px;
   --font-ui: "Inter", "Noto Sans", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", "DejaVu Sans Mono", ui-monospace, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -137,7 +139,7 @@ a {
   align-items: center;
   gap: 11px;
   padding: 0 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   color: #deded8;
   font-size: 12px;
   text-decoration: none;
@@ -247,7 +249,7 @@ a {
   gap: 7px;
   padding: 0 10px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink);
   cursor: pointer;
@@ -368,7 +370,7 @@ a {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid currentColor;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -395,7 +397,7 @@ a {
   min-width: 0;
   padding: 17px 18px;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--radius-panel);
   background: var(--white);
 }
 
@@ -424,6 +426,7 @@ a {
 .panel-tag {
   flex: 0 0 auto;
   padding: 6px 8px;
+  border-radius: 999px;
   background: #eeede8;
   color: var(--muted);
   font: 650 10px/1.2 var(--font-mono);
@@ -440,6 +443,44 @@ a {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.start-panel {
+  border-color: #292a26;
+  background: #20211e;
+  color: #f7f6f1;
+}
+
+.start-panel .panel-description,
+.start-panel .select-field > span,
+.start-panel .source-note {
+  color: #c5c6be;
+}
+
+.start-panel .panel-tag {
+  background: #343530;
+  color: #deded6;
+}
+
+.start-panel .panel-tag.tag-preview {
+  background: #49291e;
+  color: #ff9a72;
+}
+
+.start-panel .select-field select {
+  border-color: #50514a;
+  background: #2c2d29;
+  color: #f7f6f1;
+}
+
+.start-panel .select-field select:disabled {
+  border-color: #41423c;
+  background: #292a26;
+  color: #aaa99f;
+}
+
+.start-panel .source-note svg {
+  color: #ff875a;
 }
 
 .start-form {
@@ -466,7 +507,7 @@ a {
   min-height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--paper);
   color: var(--ink);
   font-size: 12px;
@@ -484,7 +525,7 @@ a {
   gap: 9px;
   padding: 0 16px;
   border: 1px solid var(--signal);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--signal);
   color: var(--ink);
   cursor: pointer;
@@ -507,6 +548,12 @@ a {
   background: #e9e8e2;
   color: var(--muted);
   cursor: not-allowed;
+}
+
+.start-panel .primary-action:disabled {
+  border-color: #41423c;
+  background: #343530;
+  color: #c5c6be;
 }
 
 .primary-action svg {
@@ -573,7 +620,7 @@ a {
   height: 24px;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--paper);
   color: var(--muted);
   font: 600 10px var(--font-mono);
@@ -688,7 +735,7 @@ a {
   gap: 10px;
   padding: 8px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -738,7 +785,7 @@ a {
   align-items: center;
   justify-content: center;
   padding: 3px 8px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: #eeede8;
   color: #4f514a;
   font: 650 10px var(--font-mono);
@@ -1236,7 +1283,7 @@ a {
   gap: 11px;
   padding: 8px;
   border-bottom: 1px solid #ebeae4;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
 }
 
 .backup-row.is-selected {
@@ -1253,7 +1300,7 @@ a {
   height: 34px;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--paper);
   color: var(--muted);
   font: 600 10px var(--font-mono);
@@ -1307,7 +1354,7 @@ a {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: var(--white);
   color: var(--ink);
   cursor: pointer;
