@@ -203,9 +203,8 @@ From the repository root:
 
 That runs Ruff lint/format, mypy (app and tests), the backend tests with a 75%
 coverage gate, frontend ESLint, TypeScript typecheck, and the production Next.js
-build. The latest green GitHub Actions run for `b90fcab` passed 126 tests at
-83.32% coverage. The cleanup-verdict change passes locally with 127 tests and
-83.49% coverage; GitHub Actions will recheck it on push.
+build. The latest green GitHub Actions run [#11](https://github.com/Chmgx81/BackCheck/actions/runs/53036221346)
+for commit `f3b568a` passed 127 tests at 83.49% coverage.
 
 ## Deploy on a Sprite
 
