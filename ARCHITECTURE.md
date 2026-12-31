@@ -27,13 +27,18 @@ No ORM or external database is required for the MVP. SQLite stores job metadata 
 
 ## Process boundaries
 
-1. Browser communicates with Next.js.
-2. Next.js server-side routes/server actions call the Python API. Do not expose Fly tokens or connector gateway credentials to the browser.
-3. Python orchestrator discovers and uses the Box Sprites connector according to the connector's runtime instructions.
+1. The browser renders the Next.js dashboard and calls same-origin `/api/*` paths.
+2. Next.js rewrites those API paths to the configured FastAPI origin. In local mode that origin is `127.0.0.1:8000`. The private demo used a loopback-only relay that added the Fly org authorization header on the server side; the browser never received the token.
+3. The FastAPI orchestrator discovers and uses the Box Sprites connector according to the connector's runtime instructions.
 4. Python orchestrator provisions a disposable restore Sprite through the documented Sprites control-plane API/CLI.
 5. Restore worker receives only the selected backup copy and a versioned, non-executable verification profile.
 6. Worker runs deterministic SQLite and fixed demo-application checks.
 7. Orchestrator collects evidence, computes the final state and uploads the receipt to Box.
+
+The private production-built UI flow was verified against a FastAPI service on
+an org-authenticated Sprite on 2026-12-31. The UI itself was served locally;
+this was not a public web deployment. The API still has no user authentication
+or rate limiting, so a public deployment is blocked.
 
 ## Trust boundaries
 

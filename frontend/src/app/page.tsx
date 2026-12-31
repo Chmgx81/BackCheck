@@ -4,11 +4,13 @@ import {
   ArrowDownToLine,
   ArrowUpRight,
   Check,
+  ChevronDown,
   CircleAlert,
   FileCheck2,
   Database,
   FileText,
   History,
+  Info,
   LayoutDashboard,
   LoaderCircle,
   RotateCw,
@@ -126,6 +128,13 @@ const ACTIVE_STATUSES = new Set<RunStatus>([
   "UPLOADING",
 ]);
 
+const NAV_ITEMS = [
+  { section: "overview", href: "#overview", label: "Overview", Icon: LayoutDashboard },
+  { section: "backups", href: "#backups", label: "Backups", Icon: Database },
+  { section: "history", href: "#history", label: "Runs", Icon: History },
+  { section: "latest-result", href: "#latest-result", label: "Reports", Icon: FileText },
+] as const;
+
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
@@ -205,6 +214,16 @@ function displayFileName(name: string): string {
   return name.replaceAll("_", " ").replace(/\.sqlite$/i, "");
 }
 
+function BackcheckMark() {
+  return (
+    <svg className="brand-symbol" viewBox="0 0 48 48" aria-hidden="true">
+      <path className="brand-loop" d="M33 9H17.5A8.5 8.5 0 0 0 9 17.5v13a8.5 8.5 0 0 0 8.5 8.5h13a8.5 8.5 0 0 0 8.5-8.5V14" />
+      <path className="brand-arrow" d="m33.5 21 5.5-7 5.5 7" />
+      <path className="brand-check" d="m15 23.5 6.5 6.5L32 18" />
+    </svg>
+  );
+}
+
 export default function Home() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -217,6 +236,7 @@ export default function Home() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [startingFileId, setStartingFileId] = useState<string | null>(null);
   const [selectedFileId, setSelectedFileId] = useState("");
+  const [activeSection, setActiveSection] = useState("overview");
 
   const refreshDashboard = useCallback(async () => {
     setRefreshing(true);
@@ -279,6 +299,16 @@ export default function Home() {
   }, [refreshDashboard]);
 
   useEffect(() => {
+    const syncActiveSection = () => {
+      const section = window.location.hash.slice(1);
+      setActiveSection(section || "overview");
+    };
+    syncActiveSection();
+    window.addEventListener("hashchange", syncActiveSection);
+    return () => window.removeEventListener("hashchange", syncActiveSection);
+  }, []);
+
+  useEffect(() => {
     if (!selectedRunId) return;
 
     let mounted = true;
@@ -330,7 +360,6 @@ export default function Home() {
         run.verdict === "UNSUPPORTED" ||
         run.status === "FAILED",
     ).length ?? 0;
-  const latestRun = data?.runs[0] ?? null;
   const canStartRun = Boolean(selectedProfile) && !activeRun && !startingFileId;
   const isLocal = data?.status.runtime_mode === "local";
   const liveConnectorReady = Boolean(data?.status.connector.connected && !isLocal);
@@ -372,28 +401,23 @@ export default function Home() {
     <div className="app-frame">
       <aside className="sidebar" aria-label="Primary navigation">
         <a className="sidebar-brand" href="#overview" aria-label="BACKCHECK overview">
-          <svg className="brand-symbol" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M49.5 19.5A23 23 0 1 0 54.8 34" />
-            <path d="m44 9 9 9-12 2" />
-            <path className="brand-check" d="m19.5 33.5 8.5 8.5L45 24" />
-          </svg>
+          <BackcheckMark />
           <span>BACKCHECK</span>
         </a>
 
-        <div className="workspace-switcher">
-          <span className="workspace-monogram" aria-hidden="true">B</span>
-          <span className="workspace-switcher-copy">
-            <strong>BACKCHECK</strong>
-            <small>{isLocal ? "Local workspace" : "Recovery workspace"}</small>
-          </span>
-        </div>
-
-        <p className="nav-label">WORKSPACE</p>
         <nav className="side-nav">
-          <a className="nav-link is-current" href="#overview"><LayoutDashboard size={16} aria-hidden="true" />Overview</a>
-          <a className="nav-link" href="#backups"><Database size={16} aria-hidden="true" />Backups</a>
-          <a className="nav-link" href="#history"><History size={16} aria-hidden="true" />Recovery runs</a>
-          <a className="nav-link" href="#latest-result"><FileText size={16} aria-hidden="true" />Reports</a>
+          {NAV_ITEMS.map(({ section, href, label, Icon }) => (
+            <a
+              className={`nav-link ${activeSection === section ? "is-current" : ""}`}
+              href={href}
+              key={section}
+              onClick={() => setActiveSection(section)}
+              aria-current={activeSection === section ? "location" : undefined}
+            >
+              <Icon size={16} aria-hidden="true" />
+              {label}
+            </a>
+          ))}
         </nav>
 
         <div className="sidebar-footer">
@@ -405,12 +429,13 @@ export default function Home() {
 
       <main className="workspace-main" id="overview">
         <header className="topbar">
-          <div className="breadcrumbs"><span>WORKSPACE</span><span aria-hidden="true">/</span><strong>Overview</strong></div>
           <div className="topbar-actions">
-            <span className={`connection-status ${liveConnectorReady ? "is-connected" : ""}`} role="status">
-              <span className="connection-dot" />
-              {data ? (data.status.connector.connected ? (isLocal ? "Local preview" : "Box connected") : "Connector unavailable") : "Connecting"}
-            </span>
+            {!isLocal && (
+              <span className={`connection-status ${liveConnectorReady ? "is-connected" : ""}`} role="status">
+                <span className="connection-dot" />
+                {data ? (data.status.connector.connected ? "Box connected" : "Connector unavailable") : "Connecting"}
+              </span>
+            )}
             <button
               className="refresh-button"
               type="button"
@@ -435,57 +460,29 @@ export default function Home() {
 
           <section className="page-intro" aria-labelledby="page-title">
             <div>
-              <p className="eyebrow">BACKUP RECOVERY / WORKSPACE</p>
-              <h1 id="page-title">Your recovery, at a glance.</h1>
-              <p className="intro-description">Know which backups have actually been restored and verified.</p>
+              <h1 id="page-title">Prove the restore.</h1>
+              <p className="intro-description">Choose a SQLite backup. BACKCHECK restores a copy, runs checks, and records the evidence.</p>
             </div>
-            <p className="intro-meta"><span>CHECK PROFILE</span>{selectedProfile ? `${selectedProfile.title} · v${selectedProfile.version}` : "Loading profile…"}</p>
+            <p className="intro-meta"><span>Profile</span>{selectedProfile ? `${selectedProfile.title} · v${selectedProfile.version}` : "Loading profile…"}</p>
           </section>
 
           {isLocal && (
             <div className="mode-notice" role="status">
+              <Info size={16} aria-hidden="true" />
               <strong>Local preview</strong>
               <span>This uses a local folder and process. It does not prove Sprite isolation or Box delivery.</span>
             </div>
           )}
 
-          <section className="metric-grid" aria-label="Recent recovery summary">
-            <article className="metric-card">
-              <p>BACKUPS AVAILABLE</p>
-              <strong>{loading || !data ? "—" : data.backups.length}</strong>
-              <small>In the current workspace</small>
-            </article>
-            <article className="metric-card">
-              <p>VERIFIED RECOVERIES</p>
-              <strong>{loading || !data ? "—" : passedRuns}</strong>
-              <small>{data?.runs.length ? `From latest ${data.runs.length} recorded runs` : data ? "No runs recorded yet" : "Run history unavailable"}</small>
-            </article>
-            <article className="metric-card">
-              <p>NEEDS ATTENTION</p>
-              <strong>{loading || !data ? "—" : attentionRuns}</strong>
-              <small>Failed, incomplete, or unsupported</small>
-            </article>
-            <article className="metric-card metric-latest">
-              <p>MOST RECENT RUN</p>
-              {latestRun ? (
-                <strong className={`metric-result result-text-${(latestRun.verdict ?? "running").toLowerCase()}`}>
-                  {latestRun.verdict ?? labelForStatus(latestRun.status)}
-                </strong>
-              ) : (
-                <strong className="metric-no-runs">—</strong>
-              )}
-              <small>{latestRun ? formatDate(latestRun.started_at ?? latestRun.created_at) : "No recovery runs yet"}</small>
-            </article>
-          </section>
-
           <div className="dashboard-grid">
             <section className="panel start-panel" id="start-test" aria-labelledby="start-title">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">RECOVERY TEST</p>
-                  <h2 id="start-title">Put a backup to the test.</h2>
+                  <h2 id="start-title">Test a backup</h2>
                 </div>
-                <span className={`panel-tag ${isLocal ? "tag-preview" : "tag-isolated"}`}>{isLocal ? "LOCAL PREVIEW" : "ISOLATED TEST"}</span>
+                <span className={`panel-tag ${isLocal ? "tag-preview" : ""}`}>
+                  {isLocal ? "LOCAL PREVIEW" : data ? "ISOLATED TEST" : loadError ? "RUNTIME UNAVAILABLE" : "CHECKING RUNTIME"}
+                </span>
               </div>
               <p className="panel-description">Choose a backup. BACKCHECK restores a copy and checks whether the application can read it.</p>
               <form
@@ -529,8 +526,7 @@ export default function Home() {
             <section className="panel checks-panel" aria-labelledby="checks-summary-title">
               <div className="panel-heading panel-heading-compact">
                 <div>
-                  <p className="eyebrow">WHAT EVERY TEST CHECKS</p>
-                  <h2 id="checks-summary-title">A restore has to work.</h2>
+                  <h2 id="checks-summary-title">What the test proves</h2>
                 </div>
               </div>
               <ol className="checkpoints-list">
@@ -541,10 +537,18 @@ export default function Home() {
               </ol>
             </section>
 
+            <section className="summary-group" aria-label="Recovery summary">
+              <p className="summary-caption">Workspace backups · run outcomes: latest 30</p>
+              <dl className="summary-strip">
+                <div><dt>Backups</dt><dd>{loading || !data ? "—" : data.backups.length}</dd></div>
+                <div><dt>Passed</dt><dd className="summary-pass">{loading || !data ? "—" : passedRuns}</dd></div>
+                <div><dt>Needs attention</dt><dd className="summary-attention">{loading || !data ? "—" : attentionRuns}</dd></div>
+              </dl>
+            </section>
+
             <section className="panel history-panel" id="history" aria-labelledby="history-title">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">RUN HISTORY</p>
                   <h2 id="history-title">Recent recovery runs</h2>
                   <p className="panel-subtitle">A record of what was tested and what happened.</p>
                 </div>
@@ -580,11 +584,28 @@ export default function Home() {
               )}
             </section>
 
+            <section className="panel report-panel" id="latest-result" aria-labelledby="result-title">
+              <div className="panel-heading report-heading">
+                <div>
+                  <h2 id="result-title">Recovery report</h2>
+                </div>
+                {runDetail && <time dateTime={runDetail.run.finished_at ?? runDetail.run.created_at}>{formatDate(runDetail.run.finished_at ?? runDetail.run.created_at)}</time>}
+              </div>
+              {runDetail ? (
+                <RunResult detail={runDetail} detailError={detailError} />
+              ) : selectedRunId ? (
+                <div className="result-loading" role="status"><LoaderCircle size={16} className="spin" /> Loading run evidence…</div>
+              ) : detailError ? (
+                <div className="empty-state" role="alert"><strong>Run did not start.</strong><p>{detailError}</p></div>
+              ) : (
+                <div className="empty-state report-empty"><strong>No report selected.</strong><p>Start a recovery test to see the checks, cleanup result, and receipt.</p></div>
+              )}
+            </section>
+
             <section className="panel sources-panel" id="connections" aria-labelledby="sources-title">
               <div className="panel-heading panel-heading-compact">
                 <div>
-                  <p className="eyebrow">WORKSPACE STATUS</p>
-                  <h2 id="sources-title">Connected sources</h2>
+                  <h2 id="sources-title">Workspace connections</h2>
                 </div>
               </div>
               <dl className="source-status-list">
@@ -593,18 +614,13 @@ export default function Home() {
                 <div><dt>Workspace folder</dt><dd>{workspace ? `${workspace.workspace} / ${workspace.backups}` : "Loading…"}</dd></div>
               </dl>
               {data?.status.connector.error && <p className="connector-error" role="status">{data.status.connector.error}</p>}
-              <div className="source-callout">
-                <p>A green backup status is not proof.</p>
-                <span>Only a restore and application check show whether the data can be used.</span>
-              </div>
             </section>
 
             <section className="panel backups-panel" id="backups" aria-labelledby="backups-title">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">BACKUP FILES</p>
                   <h2 id="backups-title">Available backups</h2>
-                  <p className="panel-subtitle">Select a file above or inspect the files in this workspace.</p>
+                  <p className="panel-subtitle">Files in this workspace. Choose one above to start a test.</p>
                 </div>
                 <span className="panel-count">{loading ? "—" : data?.backups.length ?? 0}</span>
               </div>
@@ -641,24 +657,6 @@ export default function Home() {
               )}
             </section>
 
-            <section className="panel report-panel" id="latest-result" aria-labelledby="result-title">
-              <div className="panel-heading report-heading">
-                <div>
-                  <p className="eyebrow">SELECTED RUN / REPORT</p>
-                  <h2 id="result-title">Recovery report</h2>
-                </div>
-                {runDetail && <time dateTime={runDetail.run.finished_at ?? runDetail.run.created_at}>{formatDate(runDetail.run.finished_at ?? runDetail.run.created_at)}</time>}
-              </div>
-              {runDetail ? (
-                <RunResult detail={runDetail} detailError={detailError} />
-              ) : selectedRunId ? (
-                <div className="result-loading" role="status"><LoaderCircle size={16} className="spin" /> Loading run evidence…</div>
-              ) : detailError ? (
-                <div className="empty-state" role="alert"><strong>Run did not start.</strong><p>{detailError}</p></div>
-              ) : (
-                <div className="empty-state report-empty"><strong>No report selected.</strong><p>Start a recovery test to see the checks, cleanup result, and receipt.</p></div>
-              )}
-            </section>
           </div>
 
           <footer className="page-footer">
@@ -758,25 +756,34 @@ function RunResult({ detail, detailError }: { detail: RunDetail; detailError: st
       </dl>
 
       <div className="checks-section">
-        <div className="checks-heading">
-          <h3>Checks</h3>
-          {checks.length > 0 && <span>{passed} / {checks.length} passed</span>}
-        </div>
         {checks.length > 0 ? (
-          <ul className="check-list">
-            {checks.map((check) => (
-              <li className={`check-row check-${check.status}`} key={check.id}>
-                <div className="check-main">
-                  <strong>{check.name}</strong>
-                  <span>{check.category === "database" ? "Database" : "Application"} · {check.required ? "required" : "optional"}</span>
-                </div>
-                <p title={check.error ?? check.observed}>{check.error ?? check.observed}</p>
-                <span className="check-status">{check.status === "passed" ? "PASS" : check.status === "failed" ? "FAIL" : "SKIPPED"}</span>
-              </li>
-            ))}
-          </ul>
+          <details
+            className="checks-details"
+            open={active || run.verdict === "FAIL" || run.verdict === "INCOMPLETE"}
+          >
+            <summary>
+              <span>Checks</span>
+              <span className="checks-summary-count">{passed} of {checks.length} passed</span>
+              <ChevronDown className="checks-chevron" size={15} aria-hidden="true" />
+            </summary>
+            <ul className="check-list">
+              {checks.map((check) => (
+                <li className={`check-row check-${check.status}`} key={check.id}>
+                  <div className="check-main">
+                    <strong>{check.name}</strong>
+                    <span>{check.category === "database" ? "Database" : "Application"} · {check.required ? "required" : "optional"}</span>
+                  </div>
+                  <p title={check.error ?? check.observed}>{check.error ?? check.observed}</p>
+                  <span className="check-status">{check.status === "passed" ? "PASS" : check.status === "failed" ? "FAIL" : "SKIPPED"}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         ) : (
-          <p className="checks-empty">{active ? "Checks will appear after the backup is restored." : "This run has no recorded checks."}</p>
+          <div className="checks-heading">
+            <h3>Checks</h3>
+            {active ? <span>Waiting for restore</span> : <span>No checks recorded</span>}
+          </div>
         )}
       </div>
 
