@@ -20,7 +20,7 @@ class BoxUnavailableError(BoxError):
 
 
 class BoxNotFoundError(BoxError):
-    """The requested Box file was not found in the BACKCHECK workspace."""
+    """The requested Box file was not found in the BackCheck workspace."""
 
 
 class BackupTooLargeError(BoxError):

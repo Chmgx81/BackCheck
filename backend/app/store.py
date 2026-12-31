@@ -84,6 +84,11 @@ CREATE TABLE IF NOT EXISTS run_events (
     created_at TEXT NOT NULL,
     PRIMARY KEY (run_id, seq)
 );
+
+CREATE TABLE IF NOT EXISTS app_metadata (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -113,6 +118,39 @@ class RunStore:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(_SCHEMA_SQL)
             connection.commit()
+        finally:
+            connection.close()
+
+    def activate_public_demo(self) -> None:
+        """Mark an empty state DB as public-demo-only or reject a reused private DB."""
+        connection = self._connect()
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT value FROM app_metadata WHERE key = ?", ("deployment_mode",)
+            ).fetchone()
+            if row is not None:
+                if row["value"] != "public_demo":
+                    raise RuntimeError(
+                        "This state database belongs to another BackCheck mode. "
+                        "Configure a dedicated public-demo state database."
+                    )
+                connection.commit()
+                return
+            existing_runs = connection.execute("SELECT COUNT(*) AS total FROM runs").fetchone()
+            if existing_runs is not None and int(existing_runs["total"]) > 0:
+                raise RuntimeError(
+                    "The public demo cannot reuse a state database with existing runs. "
+                    "Configure a dedicated empty public-demo state database."
+                )
+            connection.execute(
+                "INSERT INTO app_metadata (key, value) VALUES (?, ?)",
+                ("deployment_mode", "public_demo"),
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
         finally:
             connection.close()
 
@@ -205,6 +243,30 @@ class RunStore:
             connection.close()
         return [self._row_to_record(row) for row in rows]
 
+    def count_runs_created_since(self, timestamp: str) -> int:
+        """Count runs created on or after an ISO-8601 UTC timestamp."""
+        connection = self._connect()
+        try:
+            row = connection.execute(
+                "SELECT COUNT(*) AS total FROM runs WHERE created_at >= ?", (timestamp,)
+            ).fetchone()
+        finally:
+            connection.close()
+        return int(row["total"]) if row is not None else 0
+
+    def count_active_runs(self) -> int:
+        """Count runs that are pending or currently using recovery resources."""
+        placeholders = ", ".join("?" for _ in _ACTIVE_VALUES)
+        connection = self._connect()
+        try:
+            row = connection.execute(
+                f"SELECT COUNT(*) AS total FROM runs WHERE status IN ({placeholders})",
+                _ACTIVE_VALUES,
+            ).fetchone()
+        finally:
+            connection.close()
+        return int(row["total"]) if row is not None else 0
+
     def add_event(self, run_id: str, stage: str, message: str, *, level: str = "info") -> RunEvent:
         clean_level = cast(
             Literal["info", "warning", "error"],
@@ -265,7 +327,7 @@ class RunStore:
             base_time = record.started_at or record.created_at
             resource = record.recovery_sprite_name or "none recorded"
             message = sanitize(
-                "BACKCHECK restarted while this run was in progress. The outcome is unknown "
+                "BackCheck restarted while this run was in progress. The outcome is unknown "
                 f"and cleanup of recovery environment {resource} was not verified.",
                 800,
             )

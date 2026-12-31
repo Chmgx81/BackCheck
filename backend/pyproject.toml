@@ -1,7 +1,7 @@
 [project]
 name = "backcheck-api"
 version = "0.1.0"
-description = "API and orchestration service for BACKCHECK backup recovery verification"
+description = "API and orchestration service for BackCheck backup recovery verification"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "fastapi>=0.115,<1.0",

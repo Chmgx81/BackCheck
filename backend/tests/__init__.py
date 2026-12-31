@@ -1,1 +1,1 @@
-"""Test package for BACKCHECK."""
+"""Test package for BackCheck."""

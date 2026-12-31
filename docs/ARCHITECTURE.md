@@ -1,14 +1,14 @@
-# BACKCHECK Architecture
+# BackCheck Architecture
 
 ## Technology choices
 
 ### Frontend
-- Next.js App Router + TypeScript.
+- Next.js App Router + TypeScript, built with `output: "standalone"`.
 - Global CSS custom properties keep the recovery report's colors, spacing and focus styles in one place.
 - `lucide-react` for the few working icons in refresh, status and evidence links.
 - Next.js Metadata API for Open Graph tags.
 
-The workspace follows the BACKCHECK brand kit: dark navigation rail, paper
+The workspace follows the BackCheck brand kit: dark navigation rail, paper
 canvas, restore-loop mark, orange actions, and green only for verified passes.
 Counts and connection state come from the API. The page keeps the recovery
 selector, real run history, workspace status, backup inventory, and selected
@@ -23,29 +23,49 @@ not imply separate settings or reporting features.
 - Pydantic Settings for environment configuration.
 - Python standard-library `sqlite3`, `hashlib`, `pathlib`, `tempfile`, `subprocess` (only for fixed reviewed commands) and `asyncio` where appropriate.
 
-No ORM or external database is required for the MVP. SQLite stores job metadata and receipts locally; the tested backup is kept separate from BACKCHECK's own state database.
+No ORM or external database is required for the MVP. SQLite stores job metadata and receipts locally; the tested backup is kept separate from BackCheck's own state database.
 
 ## Process boundaries
 
 1. The browser renders the Next.js dashboard and calls same-origin `/api/*` paths.
-2. Next.js rewrites those API paths to the configured FastAPI origin. In local mode that origin is `127.0.0.1:8000`. The private demo used a loopback-only relay that added the Fly org authorization header on the server side; the browser never received the token.
+2. The Next.js route handler at `frontend/src/app/api/[...path]/route.ts`
+   proxies supported API calls to the configured FastAPI origin. It replaces
+   any browser `Authorization` header with the server-side
+   `BACKCHECK_API_TOKEN` when `BACKCHECK_PROXY_AUTH=true` and forwards a
+   validated client IP hint.
 3. The FastAPI orchestrator discovers and uses the Box Sprites connector according to the connector's runtime instructions.
 4. Python orchestrator provisions a disposable restore Sprite through the documented Sprites control-plane API/CLI.
 5. Restore worker receives only the selected backup copy and a versioned, non-executable verification profile.
 6. Worker runs deterministic SQLite and fixed demo-application checks.
-7. Orchestrator collects evidence, computes the final state and uploads the receipt to Box.
+7. Orchestrator collects evidence, computes the final state and uploads the receipt and report to Box.
+
+## Deployment topology
+
+- `backend/` runs as FastAPI on loopback port 8000 and is never exposed
+  directly.
+- `frontend/` runs as the Next.js standalone server on port 8080 and is the
+  only public listener.
+- Local development runs the two processes on the developer machine with
+  `BACKCHECK_MODE=local`.
+- The public Sprite deployment runs both processes from one server-side `.env`
+  through `scripts/start-sprite-app.sh` on the Sprite `http` service. The Sprite
+  wakes on demand; no separate Fly app or Docker host is required.
+- Public demo mode (`BACKCHECK_PUBLIC_DEMO=true`) restricts API data and runs
+  to the three synthetic Demo Orders fixtures and applies request and run caps.
 
 The private production-built UI flow was verified against a FastAPI service on
 an org-authenticated Sprite on 2026-12-31. The UI itself was served locally;
-this was not a public web deployment. The API still has no user authentication
-or rate limiting, so a public deployment is blocked.
+that run was not a public web deployment. The public deployment uses the same
+Sprite and Box integration with public-demo limits and a dedicated state
+database.
 
 ## Trust boundaries
 
 - Box connector gateway: holds Box credentials; app requests are made through the documented gateway.
 - Orchestrator Sprite: holds only the minimum Fly management capability required for provisioning and Box connector access.
 - Recovery Sprite: receives no Box connector secret, no production secret and no general-purpose management token.
-- Browser: receives status and sanitized evidence, never connector credentials or Fly management tokens.
+- Browser: receives status and sanitized evidence, never the API token, connector credentials, or Fly management tokens.
+- Next.js proxy: holds the server-only API token and forwards only allowlisted API routes and bounded request bodies.
 - Backup contents: untrusted data; never instructions or executable commands.
 
 ## Verdict calculation

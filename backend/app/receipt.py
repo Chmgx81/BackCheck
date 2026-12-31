@@ -26,7 +26,7 @@ def default_limitations(runtime_mode: str) -> list[str]:
     items = [
         "Backups larger than 16 MiB are rejected because a file transferred to a recovery "
         "Sprite must fit the Sprites fs/write limit.",
-        "BACKCHECK verifies that this backup can be restored and passes the configured checks; "
+        "BackCheck verifies that this backup can be restored and passes the configured checks; "
         "it does not verify backup freshness, schedule, or storage redundancy.",
         "Database and application checks inspect a read-only restored copy inside a disposable "
         "recovery environment. The source backup in Box is never modified.",
@@ -367,7 +367,7 @@ def render_report(receipt: Receipt) -> str:
     ]
     hero = (
         f'<header class="{hero_class}">'
-        '<p class="eyebrow">BACKCHECK recovery report</p>'
+        '<p class="eyebrow">BackCheck recovery report</p>'
         f"<h1>{_esc(verdict)}</h1>"
         f'<p class="summary">{_verdict_summary(receipt)}</p>'
         f'<div class="meta">{"".join(meta)}</div>'
@@ -426,9 +426,9 @@ def render_report(receipt: Receipt) -> str:
         "<!doctype html>\n"
         '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>BACKCHECK report — {_esc(receipt.recovery_id)} — {_esc(verdict)}</title>\n"
+        f"<title>BackCheck report — {_esc(receipt.recovery_id)} — {_esc(verdict)}</title>\n"
         f"<style>{_CSS}</style>\n</head>\n<body>\n<main>\n"
         + "\n".join(section for section in sections if section)
-        + "\n<footer>Generated deterministically by BACKCHECK from structured evidence. "
+        + "\n<footer>Generated deterministically by BackCheck from structured evidence. "
         "No AI model influenced the verdict.</footer>\n</main>\n</body>\n</html>\n"
     )

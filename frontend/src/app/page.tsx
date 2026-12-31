@@ -44,6 +44,7 @@ type Profile = {
 type StatusResponse = {
   runtime_mode: RuntimeMode;
   runtime_label: string;
+  public_demo: boolean;
   connector: { connected: boolean; error: string | null };
   workspace: { workspace: string; backups: string; receipts: string };
   profiles: Profile[];
@@ -210,6 +211,18 @@ function labelForStatus(status: RunStatus): string {
     .replace(/^./, (letter) => letter.toUpperCase());
 }
 
+function explanationForVerdict(verdict: Verdict | null): string | null {
+  if (verdict === "PASS") return "All required recovery checks passed.";
+  if (verdict === "FAIL") return "Checks completed and found a problem.";
+  if (verdict === "INCOMPLETE") {
+    return "The final outcome, delivery, or cleanup could not be verified.";
+  }
+  if (verdict === "UNSUPPORTED") {
+    return "This file or profile was rejected before verification.";
+  }
+  return null;
+}
+
 function displayFileName(name: string): string {
   return name.replaceAll("_", " ").replace(/\.sqlite$/i, "");
 }
@@ -255,7 +268,7 @@ export default function Home() {
       setLoadError(
         statusResult.reason instanceof Error
           ? statusResult.reason.message
-          : "Could not reach the BACKCHECK API.",
+          : "Could not reach the BackCheck API.",
       );
     }
     if (backupsResult.status === "rejected") {
@@ -397,9 +410,9 @@ export default function Home() {
   return (
     <div className="app-frame">
       <aside className="sidebar" aria-label="Primary navigation">
-        <a className="sidebar-brand" href="#overview" aria-label="BACKCHECK overview">
+        <a className="sidebar-brand" href="#overview" aria-label="BackCheck overview">
           <BackcheckMark />
-          <span>BACKCHECK</span>
+          <span>BackCheck</span>
         </a>
 
         <nav className="side-nav">
@@ -455,7 +468,7 @@ export default function Home() {
           {loadError && (
             <div className="error-banner" role="alert">
               <CircleAlert size={17} />
-              <p><strong>BACKCHECK API is unavailable.</strong> {loadError}</p>
+              <p><strong>BackCheck API is unavailable.</strong> {loadError}</p>
               <button type="button" onClick={() => void refreshDashboard()}>Retry</button>
             </div>
           )}
@@ -463,18 +476,26 @@ export default function Home() {
           <section className="page-intro" aria-labelledby="page-title">
             <div>
               <h1 id="page-title">Prove the restore.</h1>
-              <p className="intro-description">Choose a SQLite backup. BACKCHECK restores a copy, runs checks, and records the evidence.</p>
+              <p className="intro-description">Choose a SQLite backup. BackCheck restores a copy, runs checks, and records the evidence.</p>
             </div>
             <p className="intro-meta"><span>Profile</span>{selectedProfile ? `${selectedProfile.title} · v${selectedProfile.version}` : "Loading profile…"}</p>
           </section>
 
-          {isLocal && (
+          {isLocal ? (
             <div className="mode-notice" role="status">
               <Info size={16} aria-hidden="true" />
-              <strong>Local preview</strong>
-              <span>This uses a local folder and process. It does not prove Sprite isolation or Box delivery.</span>
+              <strong>{data?.status.public_demo ? "Public local demo" : "Local preview"}</strong>
+              <span>{data?.status.public_demo
+                ? "Synthetic fixtures only. Runs are limited and use a local process, not Sprites."
+                : "This uses a local folder and process. It does not prove Sprite isolation or Box delivery."}</span>
             </div>
-          )}
+          ) : data?.status.public_demo ? (
+            <div className="mode-notice" role="status">
+              <Info size={16} aria-hidden="true" />
+              <strong>Public demo</strong>
+              <span>Synthetic fixtures only. Each run uses a disposable Fly.io Sprite and the Box connector; runs are capped.</span>
+            </div>
+          ) : null}
 
           <div className="dashboard-grid">
             <section className="panel start-panel" id="start-test" aria-labelledby="start-title">
@@ -486,7 +507,7 @@ export default function Home() {
                   {isLocal ? "Local preview" : data ? "Isolated test" : loadError ? "Runtime unavailable" : "Checking runtime"}
                 </span>
               </div>
-              <p className="panel-description">Choose a backup. BACKCHECK restores a copy and checks whether the application can read it.</p>
+              <p className="panel-description">Choose a backup. BackCheck restores a copy and checks whether the application can read it.</p>
               <form
                 className="start-form"
                 onSubmit={(event) => {
@@ -520,7 +541,7 @@ export default function Home() {
                   {!startingFileId && !activeRun && <ArrowUpRight size={15} aria-hidden="true" />}
                 </button>
               </form>
-              <p className="source-note"><Check size={14} /> Your source backup is never changed. BACKCHECK tests a copy.</p>
+              <p className="source-note"><Check size={14} /> Your source backup is never changed. BackCheck tests a copy.</p>
               {backupError && <p className="inline-warning" role="status">Could not refresh backups. The last loaded list is shown below.</p>}
               {detailError && !runDetail && <p className="run-error" role="alert"><CircleAlert size={15} /> {detailError}</p>}
             </section>
@@ -562,7 +583,10 @@ export default function Home() {
                           <small>{run.id} · {formatDate(run.started_at ?? run.created_at)}</small>
                         </span>
                         <span className="history-duration">{formatDuration(run.duration_ms)}</span>
-                        <span className={`status-label status-${(run.verdict ?? "running").toLowerCase()}`}>
+                        <span
+                          className={`status-label status-${(run.verdict ?? "running").toLowerCase()}`}
+                          title={explanationForVerdict(run.verdict) ?? undefined}
+                        >
                           {run.verdict ? run.verdict.charAt(0) + run.verdict.slice(1).toLowerCase() : labelForStatus(run.status)}
                         </span>
                       </button>
@@ -656,7 +680,7 @@ export default function Home() {
           </div>
 
           <footer className="page-footer">
-            <span>BACKCHECK</span>
+            <span>BackCheck</span>
             <span>Recovery verification workspace</span>
           </footer>
         </div>
@@ -726,7 +750,12 @@ function RunResult({ detail, detailError, onRetry }: { detail: RunDetail; detail
   return (
     <div className={`run-detail ${className}`} aria-live="polite">
       <div className="result-summary">
-        <strong className="result-word">{result}</strong>
+        <strong
+          className="result-word"
+          title={explanationForVerdict(run.verdict) ?? undefined}
+        >
+          {result}
+        </strong>
         <div className="result-copy">
           <h3 title={run.backup_name ?? undefined}>{displayFileName(run.backup_name ?? "Backup file")}</h3>
           <p>
@@ -737,6 +766,7 @@ function RunResult({ detail, detailError, onRetry }: { detail: RunDetail; detail
                 : "No check results were recorded"}
             <span aria-hidden="true"> · </span>{formatDuration(run.duration_ms)}
           </p>
+          {run.verdict && <p className="result-explanation">{explanationForVerdict(run.verdict)}</p>}
         </div>
       </div>
 

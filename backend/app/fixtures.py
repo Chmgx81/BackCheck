@@ -2,12 +2,13 @@
 
 All demo data is synthetic. These helpers never touch a real Box account or
 production database. Real Box seeding goes through the connector gateway from
-inside the orchestrator Sprite (see scripts/seed_real_box.py).
+inside the orchestrator Sprite through the Box connector gateway.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import sqlite3
@@ -167,8 +168,29 @@ def seed_local_box(
     return create_fixture_files(backups_dir, overwrite=overwrite_fixtures)
 
 
+def verify_public_demo_fixtures(local_box_dir: Path, settings: Settings) -> None:
+    """Create missing demo fixtures and reject files that differ from source data."""
+    paths = seed_local_box(local_box_dir, settings, overwrite_fixtures=False)
+    with tempfile.TemporaryDirectory(prefix="backcheck-expected-fixtures-") as temp_dir:
+        expected = create_fixture_files(Path(temp_dir), overwrite=True)
+        for label, expected_path in expected.items():
+            actual_path = paths[label]
+            if actual_path.is_symlink() or not actual_path.is_file():
+                raise RuntimeError(
+                    f"Public demo fixture {actual_path.name} is not a regular file. "
+                    "Use a clean synthetic demo data directory."
+                )
+            expected_hash = hashlib.sha256(expected_path.read_bytes()).digest()
+            actual_hash = hashlib.sha256(actual_path.read_bytes()).digest()
+            if actual_hash != expected_hash:
+                raise RuntimeError(
+                    f"Public demo fixture {actual_path.name} does not match the "
+                    "generated synthetic fixture. Use a clean synthetic demo data directory."
+                )
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Seed the local BACKCHECK demo workspace")
+    parser = argparse.ArgumentParser(description="Seed the local BackCheck demo workspace")
     parser.add_argument(
         "--reset",
         action="store_true",

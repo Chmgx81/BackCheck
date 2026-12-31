@@ -115,6 +115,8 @@ def test_run_store_roundtrip_update_and_list(tmp_path: Path) -> None:
     assert [run.id for run in runs] == [second.id, first.id]
     assert [run.id for run in store.list_runs(limit=1)] == [second.id]
     assert store.get_run("rcv_missing00000") is None
+    assert store.count_runs_created_since("2026-12-30T12:01:00Z") == 1
+    assert store.count_active_runs() == 1
 
 
 def test_run_store_rejects_unknown_update_fields(tmp_path: Path) -> None:
@@ -127,6 +129,19 @@ def test_run_store_rejects_unknown_update_fields(tmp_path: Path) -> None:
         store.update_run("rcv_aaaaaaaaaaaa", status="BOGUS")
     with pytest.raises(KeyError):
         store.update_run("rcv_missing00000", status=RunStatus.FETCHING)
+
+
+def test_public_demo_state_requires_an_empty_dedicated_database(tmp_path: Path) -> None:
+    clean_store = RunStore(tmp_path / "clean.db")
+    clean_store.initialize()
+    clean_store.activate_public_demo()
+    clean_store.activate_public_demo()
+
+    reused_store = RunStore(tmp_path / "reused.db")
+    reused_store.initialize()
+    reused_store.create_run(_record())
+    with pytest.raises(RuntimeError, match="dedicated empty public-demo state database"):
+        reused_store.activate_public_demo()
 
 
 def test_run_store_idempotency_key_is_unique(tmp_path: Path) -> None:
@@ -239,7 +254,7 @@ def test_receipt_json_is_deterministic_and_report_contains_evidence() -> None:
     report = render_report(receipt)
     assert report == render_report(_receipt())
     assert report.startswith("<!doctype html>")
-    assert "<title>BACKCHECK report — rcv_aaaaaaaaaaaa — PASS</title>" in report
+    assert "<title>BackCheck report — rcv_aaaaaaaaaaaa — PASS</title>" in report
     assert "<h1>PASS</h1>" in report
     assert "All 2 required checks passed" in report
     assert "sqlite_integrity_check" in report

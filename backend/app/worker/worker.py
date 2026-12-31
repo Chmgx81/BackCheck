@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BACKCHECK recovery worker (standard library only).
+"""BackCheck recovery worker (standard library only).
 
 Runs inside a disposable recovery environment. It copies the staged backup,
 inspects the restored copy read-only, starts the repository-owned Demo Orders
@@ -873,7 +873,7 @@ def run_worker(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="BACKCHECK isolated recovery worker")
+    parser = argparse.ArgumentParser(description="BackCheck isolated recovery worker")
     parser.add_argument("--backup", required=True, type=Path)
     parser.add_argument("--profile", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)

@@ -10,11 +10,11 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "BACKCHECK — Recovery verification workspace",
+  title: "BackCheck — Recovery verification workspace",
   description:
     "Test whether a SQLite backup restores and whether the application can read it.",
   openGraph: {
-    title: "BACKCHECK — Recovery verification workspace",
+    title: "BackCheck — Recovery verification workspace",
     description: "Restore a copy, run application checks, and save the evidence.",
     type: "website",
   },

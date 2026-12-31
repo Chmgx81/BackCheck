@@ -18,7 +18,7 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "worker_dir": BACKEND_ROOT / "app" / "worker",
     }
     values.update(overrides)
-    return Settings(_env_file=None, **values)
+    return Settings(_env_file=None, **values)  # type: ignore[call-arg]
 
 
 @pytest.fixture()

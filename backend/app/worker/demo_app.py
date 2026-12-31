@@ -113,7 +113,7 @@ def build_server(database: Path, host: str, port: int) -> DemoServer:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="BACKCHECK Demo Orders application")
+    parser = argparse.ArgumentParser(description="BackCheck Demo Orders application")
     parser.add_argument("--db", required=True, type=Path, help="Restored SQLite database path")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", required=True, type=int)

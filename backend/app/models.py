@@ -1,4 +1,4 @@
-"""Domain and API models for BACKCHECK."""
+"""Domain and API models for BackCheck."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def iso_now() -> str:
 
 
 def parse_iso(value: str) -> datetime:
-    """Parse an ISO-8601 timestamp produced by BACKCHECK into an aware datetime."""
+    """Parse an ISO-8601 timestamp produced by BackCheck into an aware datetime."""
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
@@ -380,6 +380,7 @@ class StatusResponse(BaseModel):
     version: str
     runtime_mode: Literal["sprite", "local"]
     runtime_label: str
+    public_demo: bool = False
     connector: BoxConnectionInfo
     workspace: BoxWorkspaceInfo
     limits: RuntimeLimits

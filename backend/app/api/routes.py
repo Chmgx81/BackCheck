@@ -1,11 +1,12 @@
-"""HTTP API routes for the BACKCHECK dashboard."""
+"""HTTP API routes for the BackCheck dashboard."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import cast
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from app import __version__
@@ -21,6 +22,7 @@ from app.models import (
     RunCreateRequest,
     RunDetail,
     RunListResponse,
+    RunRecord,
     RunSummary,
     RuntimeLimits,
     StatusResponse,
@@ -28,10 +30,23 @@ from app.models import (
 )
 from app.orchestrator import SubmitError
 from app.receipt import receipt_filename, render_report, report_filename
+from app.security import PublicDemoRateLimiter, require_api_access
 from app.state import AppState
 from app.views import run_to_detail, run_to_summary
 
-router = APIRouter(prefix="/api", tags=["api"])
+router = APIRouter(prefix="/api", tags=["api"], dependencies=[Depends(require_api_access)])
+
+
+def _is_public_demo_record(record: RunRecord, state: AppState) -> bool:
+    """Only expose records for the three generated synthetic fixtures."""
+    from app.fixtures import FIXTURE_FILENAMES
+
+    if record.runtime_mode != state.runtime.mode or record.backup_name not in FIXTURE_FILENAMES:
+        return False
+    if state.runtime.mode == "local":
+        expected_id = f"local_{hashlib.sha256(record.backup_name.encode()).hexdigest()[:12]}"
+        return record.file_id == expected_id and record.backup_file_id == expected_id
+    return bool(record.file_id) and record.file_id == record.backup_file_id
 
 
 def get_state(request: Request) -> AppState:
@@ -53,8 +68,8 @@ async def status(request: Request) -> StatusResponse:
         connector = BoxConnectionInfo(
             provider=box_status.provider,
             connected=box_status.connected,
-            account_name=box_status.account_name,
-            scopes=box_status.scopes,
+            account_name=None if settings.backcheck_public_demo else box_status.account_name,
+            scopes=None if settings.backcheck_public_demo else box_status.scopes,
             error=box_status.error,
         )
     except BoxError as exc:  # pragma: no cover - adapters return status, defensive
@@ -71,6 +86,7 @@ async def status(request: Request) -> StatusResponse:
         version=__version__,
         runtime_mode=state.runtime.mode,
         runtime_label=runtime_label,
+        public_demo=settings.backcheck_public_demo,
         connector=connector,
         workspace=BoxWorkspaceInfo(
             workspace=settings.box_workspace_folder,
@@ -94,6 +110,10 @@ async def list_backups(request: Request) -> BackupListResponse:
     except BoxError as exc:
         raise _box_error(exc) from exc
     max_bytes = state.settings.max_backup_bytes
+    if state.settings.backcheck_public_demo:
+        from app.fixtures import FIXTURE_FILENAMES
+
+        files = [item for item in files if item.name in FIXTURE_FILENAMES]
     items = [
         BackupItem(
             file_id=item.file_id,
@@ -124,6 +144,36 @@ async def list_profiles(request: Request) -> ProfileListResponse:
 @router.post("/runs", response_model=RunSummary, status_code=202)
 async def create_run(payload: RunCreateRequest, request: Request, response: Response) -> RunSummary:
     state = get_state(request)
+    if payload.idempotency_key:
+        existing = state.store.find_by_idempotency_key(payload.idempotency_key)
+        if existing is not None:
+            if state.settings.backcheck_public_demo and not _is_public_demo_record(existing, state):
+                raise HTTPException(status_code=404, detail="Recovery run was not found.")
+            response.headers["Idempotent-Replay"] = "true"
+            return run_to_summary(existing)
+
+    if state.settings.backcheck_public_demo:
+        from app.fixtures import FIXTURE_FILENAMES
+
+        if payload.profile_id != "demo_orders":
+            raise HTTPException(status_code=404, detail="Verification profile was not found.")
+        try:
+            backup = await state.box.get_backup(payload.file_id)
+        except BoxError as exc:
+            raise _box_error(exc) from exc
+        if backup.name not in FIXTURE_FILENAMES:
+            raise HTTPException(status_code=404, detail="Backup file was not found.")
+
+        limiter: PublicDemoRateLimiter | None = request.app.state.public_demo_limiter
+        if limiter is not None:
+            retry_after = await limiter.check(request, run_submission=True, count_request=False)
+            if retry_after is not None:
+                raise HTTPException(
+                    status_code=429,
+                    detail="The demo run limit was reached. Try again later.",
+                    headers={"Retry-After": str(retry_after)},
+                )
+
     try:
         record, reused = await state.orchestrator.submit(payload)
     except SubmitError as exc:
@@ -138,7 +188,9 @@ async def list_runs(
     request: Request, limit: int = Query(default=50, ge=1, le=200)
 ) -> RunListResponse:
     state = get_state(request)
-    records = state.store.list_runs(limit=limit)
+    records = state.store.list_runs(limit=200 if state.settings.backcheck_public_demo else limit)
+    if state.settings.backcheck_public_demo:
+        records = [record for record in records if _is_public_demo_record(record, state)][:limit]
     return RunListResponse(runs=[run_to_summary(record) for record in records])
 
 
@@ -148,7 +200,9 @@ def _require_run(state: AppState, run_id: str):
     except ValueError as exc:
         raise HTTPException(status_code=404, detail="Run not found.") from exc
     record = state.store.get_run(run_id)
-    if record is None:
+    if record is None or (
+        state.settings.backcheck_public_demo and not _is_public_demo_record(record, state)
+    ):
         raise HTTPException(status_code=404, detail="Run not found.")
     return record
 

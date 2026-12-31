@@ -84,7 +84,7 @@ async def test_discovery_is_cached_and_never_sends_authorization() -> None:
         if path == f"/v1/gateway/box/{CONNECTION_ID}/2.0/folders/0/items":
             return httpx.Response(
                 200,
-                json={"entries": [_folder_item("452696586154", "BACKCHECK", kind="folder")]},
+                json={"entries": [_folder_item("452696586154", "BackCheck", kind="folder")]},
             )
         if path == f"/v1/gateway/box/{CONNECTION_ID}/2.0/folders/452696586154/items":
             return httpx.Response(
@@ -140,7 +140,7 @@ async def test_concurrent_first_requests_create_one_workspace_tree() -> None:
 
     assert results == [[] for _ in range(10)]
     assert created == [
-        ("0", "BACKCHECK"),
+        ("0", "BackCheck"),
         ("101", "backups"),
         ("101", "receipts"),
     ]
@@ -220,7 +220,7 @@ async def test_list_backups_paginates_and_skips_folders() -> None:
             return httpx.Response(
                 200,
                 json={
-                    "entries": [_folder_item("452696586154", "BACKCHECK", kind="folder")],
+                    "entries": [_folder_item("452696586154", "BackCheck", kind="folder")],
                     "total_count": 1,
                 },
             )
@@ -316,7 +316,7 @@ async def test_upload_receipt_multipart_attributes_precede_file_and_reuse_existi
             return httpx.Response(
                 200,
                 json={
-                    "entries": [_folder_item("452696586154", "BACKCHECK", kind="folder")],
+                    "entries": [_folder_item("452696586154", "BackCheck", kind="folder")],
                     "total_count": 1,
                 },
             )

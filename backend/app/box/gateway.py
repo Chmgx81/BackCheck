@@ -121,7 +121,7 @@ class BoxGatewayClient(BoxClient):
             response = await self._client.get(self._settings.box_gateway_discovery_url)
         except httpx.HTTPError as exc:
             raise BoxUnavailableError(
-                "Box connector gateway is not reachable. BACKCHECK must run inside its "
+                "Box connector gateway is not reachable. BackCheck must run inside its "
                 "Fly.io Sprite with the Box connector authorized."
             ) from exc
         if response.status_code != 200:

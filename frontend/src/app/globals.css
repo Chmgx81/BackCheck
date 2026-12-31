@@ -881,6 +881,12 @@ a {
   line-height: 1.45;
 }
 
+.result-copy .result-explanation {
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
 .active-stage {
   display: flex;
   align-items: center;

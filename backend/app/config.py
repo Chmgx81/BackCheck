@@ -13,7 +13,7 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    """Runtime settings for the BACKCHECK API and orchestrator."""
+    """Runtime settings for the BackCheck API and orchestrator."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -22,7 +22,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    app_name: str = "BACKCHECK"
+    app_name: str = "BackCheck"
     app_env: Literal["development", "test", "production"] = "development"
     app_debug: bool = False
     host: str = "127.0.0.1"
@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     # auto: sprite when a management token is configured, otherwise local.
     backcheck_mode: Literal["auto", "local", "sprite"] = "auto"
     backcheck_auto_seed_local: bool = True
+    # Server-only bearer token required for Sprite/production and public-demo APIs.
+    backcheck_api_token: SecretStr | None = None
+    # Public synthetic demo: restrict data and runs to the three generated
+    # fixtures and apply request/run caps. Allowed with local or Sprite runtime.
+    backcheck_public_demo: bool = False
+    backcheck_public_demo_requests_per_minute: int = Field(default=120, ge=1, le=1000)
+    backcheck_public_demo_runs_per_hour: int = Field(default=5, ge=1, le=100)
+    backcheck_public_demo_max_runs_per_day: int = Field(default=50, ge=1, le=1000)
+    backcheck_public_demo_max_pending_runs: int = Field(default=2, ge=1, le=10)
 
     sprites_api_base_url: str = "https://api.sprites.dev/v1"
     sprites_api_version: str = "2026-12-01"
@@ -50,10 +59,10 @@ class Settings(BaseSettings):
     sprites_recovery_ephemeral_disk: bool = True
 
     # Box is reached only through the Sprites connector gateway, never with a
-    # Box token stored by BACKCHECK.
+    # Box token stored by BackCheck.
     box_connector_name: str = "box"
     box_gateway_discovery_url: str = "http://sprite.internal/v1/gateway/list"
-    box_workspace_folder: str = "BACKCHECK"
+    box_workspace_folder: str = "BackCheck"
     box_backups_folder: str = "backups"
     box_receipts_folder: str = "receipts"
     box_http_timeout_seconds: float = 60.0

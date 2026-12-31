@@ -1,8 +1,8 @@
-# BACKCHECK — Product Requirements & Technical Specification
+# BackCheck — Product Requirements & Technical Specification
 
 **Version:** 1.1  
 **Status:** Hack-mas MVP specification  
-**Product:** BACKCHECK  
+**Product:** BackCheck  
 **Tagline:** Don't trust your backup status. Prove your recovery.  
 **Competition runtime:** Fly.io Sprites 2  
 **Required partner integration:** Box Sprites connector  
@@ -10,13 +10,13 @@
 
 ## 1. Executive summary
 
-BACKCHECK is a backup recovery verification agent for solo developers and small software teams. It retrieves a database backup from Box, restores a copy in an isolated Fly.io Sprite, executes deterministic integrity and application-level checks, and produces a recovery receipt containing the evidence and limitations of that run.
+BackCheck is a backup recovery verification agent for solo developers and small software teams. It retrieves a database backup from Box, restores a copy in an isolated Fly.io Sprite, executes deterministic integrity and application-level checks, and produces a recovery receipt containing the evidence and limitations of that run.
 
-BACKCHECK does not treat a successful backup upload or a valid file hash as proof of recoverability. A backup is considered recovered only when the configured restore procedure completes and all required verification checks pass.
+BackCheck does not treat a successful backup upload or a valid file hash as proof of recoverability. A backup is considered recovered only when the configured restore procedure completes and all required verification checks pass.
 
 ## 2. Problem
 
-A backup job can report success while the resulting artifact is corrupted, incomplete, missing required records, or unusable by the application. Many small teams do not regularly test restoration in a clean environment. BACKCHECK tests the recovery path rather than trusting the backup job's status.
+A backup job can report success while the resulting artifact is corrupted, incomplete, missing required records, or unusable by the application. Many small teams do not regularly test restoration in a clean environment. BackCheck tests the recovery path rather than trusting the backup job's status.
 
 ## 3. Target users
 
@@ -39,18 +39,18 @@ The MVP is not an enterprise disaster-recovery suite and does not connect to pro
 
 ## 5. User journey
 
-1. User opens the BACKCHECK dashboard.
-2. BACKCHECK checks whether the Box connector is available in the current Sprite.
+1. User opens the BackCheck dashboard.
+2. BackCheck checks whether the Box connector is available in the current Sprite.
 3. User selects a supported SQLite backup from an approved Box folder.
 4. User selects a verification profile for the demo application.
-5. BACKCHECK retrieves the selected artifact through the connector gateway.
-6. BACKCHECK records the downloaded artifact's SHA-256 and size.
+5. BackCheck retrieves the selected artifact through the connector gateway.
+6. BackCheck records the downloaded artifact's SHA-256 and size.
 7. The orchestration service creates a disposable recovery Sprite from a known clean template/checkpoint.
 8. The backup copy is transferred to the recovery Sprite.
 9. The restore worker opens the database and executes the configured checks.
 10. For the demo app, the worker starts the application using a fixed, trusted command and checks its health endpoint.
-11. BACKCHECK collects evidence and computes the final status deterministically.
-12. BACKCHECK generates a JSON receipt and a readable report, then uploads them to Box.
+11. BackCheck collects evidence and computes the final status deterministically.
+12. BackCheck generates a JSON receipt and a readable report, then uploads them to Box.
 13. Temporary recovery resources and staged artifacts are cleaned up according to retention policy.
 
 ## 6. Functional requirements
@@ -60,7 +60,7 @@ The MVP is not an enterprise disaster-recovery suite and does not connect to pro
 - Read and follow the connector's advertised gateway instructions; do not guess gateway paths or payload formats.
 - List or retrieve only the file/folder selected by the user and permitted by the connector.
 - Upload the JSON receipt and human-readable report to the selected output folder.
-- Never ask the user to paste a Box token into BACKCHECK.
+- Never ask the user to paste a Box token into BackCheck.
 - Never log Authorization headers, connector credentials or raw secret values.
 
 ### FR-02 — Backup selection and staging
@@ -228,11 +228,11 @@ Additional acceptance conditions:
 
 ## 12. Differentiation
 
-BACKCHECK tests application recoverability, not merely file existence, backup-job status or SQLite structural integrity. Its core output is a reproducible receipt showing what was restored, where the test ran, which checks executed and what evidence supports the verdict.
+BackCheck tests application recoverability, not merely file existence, backup-job status or SQLite structural integrity. Its core output is a reproducible receipt showing what was restored, where the test ran, which checks executed and what evidence supports the verdict.
 
 ## 13. Competition description
 
-BACKCHECK is a personal backup recovery-verification agent running on Fly.io Sprites. It retrieves SQLite backups through the Box connector, restores each backup in an isolated environment, tests database integrity and application-level recovery, and returns an evidence-backed recovery receipt.
+BackCheck is a personal backup recovery-verification agent running on Fly.io Sprites. It retrieves SQLite backups through the Box connector, restores each backup in an isolated environment, tests database integrity and application-level recovery, and returns an evidence-backed recovery receipt.
 
 ## 14. Definition of done
 

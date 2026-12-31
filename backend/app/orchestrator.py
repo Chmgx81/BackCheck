@@ -17,6 +17,7 @@ import os
 import shutil
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -145,7 +146,7 @@ class Orchestrator:
     async def submit(self, request: RunCreateRequest) -> tuple[RunRecord, bool]:
         """Validate and queue a run. Returns (run, reused_idempotency_key)."""
         if self._closing:
-            raise SubmitError(503, "BACKCHECK is shutting down; try again shortly.")
+            raise SubmitError(503, "BackCheck is shutting down; try again shortly.")
         if request.idempotency_key:
             existing = self.store.find_by_idempotency_key(request.idempotency_key)
             if existing is not None:
@@ -161,6 +162,19 @@ class Orchestrator:
             raise SubmitError(503, str(exc)) from exc
         except BoxError as exc:  # pragma: no cover - defensive boundary
             raise SubmitError(502, str(exc)) from exc
+
+        if self.settings.backcheck_public_demo:
+            midnight = datetime.now(UTC).date().isoformat() + "T00:00:00Z"
+            if (
+                self.store.count_runs_created_since(midnight)
+                >= self.settings.backcheck_public_demo_max_runs_per_day
+            ):
+                raise SubmitError(429, "The daily demo run limit was reached. Try again tomorrow.")
+            if (
+                self.store.count_active_runs()
+                >= self.settings.backcheck_public_demo_max_pending_runs
+            ):
+                raise SubmitError(429, "The demo queue is full. Try again shortly.")
 
         record = RunRecord(
             id=new_recovery_id(),
@@ -285,7 +299,7 @@ class Orchestrator:
             stage = self._current_stage(run_id)
             ctx.verdict = Verdict.INCOMPLETE
             ctx.verdict_stage = stage
-            ctx.error = "BACKCHECK shut down before this run finished; the verdict is unknown."
+            ctx.error = "BackCheck shut down before this run finished; the verdict is unknown."
             self.store.add_event(run_id, stage.value, ctx.error, level="error")
         except Exception as exc:  # noqa: BLE001 - a run must never stay active
             logger.error("Unexpected orchestrator error for %s: %s", run_id, sanitize(exc, 300))
@@ -355,7 +369,7 @@ class Orchestrator:
         if self._closing:
             raise _StopRun(
                 Verdict.INCOMPLETE,
-                "BACKCHECK shut down before the backup could be fetched.",
+                "BackCheck shut down before the backup could be fetched.",
                 RunStatus.FETCHING,
             )
         try:
@@ -827,7 +841,7 @@ class Orchestrator:
             self.store.add_event(
                 ctx.run_id,
                 RunStatus.GENERATING_RECEIPT.value,
-                "Box delivery skipped because BACKCHECK is shutting down.",
+                "Box delivery skipped because BackCheck is shutting down.",
                 level="warning",
             )
             if final_verdict is Verdict.PASS:
@@ -982,7 +996,7 @@ class Orchestrator:
 
     def _mark_finalization_failure(self, ctx: _RunContext, exc: Exception) -> None:
         message = redact(
-            "BACKCHECK could not finish recording this run: "
+            "BackCheck could not finish recording this run: "
             f"{type(exc).__name__}: {sanitize(exc, 300)}"
         )
         try:

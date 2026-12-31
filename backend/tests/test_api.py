@@ -57,7 +57,7 @@ def test_backups_are_listed_with_support_flags(client: TestClient) -> None:
     payload = response.json()
     names = {item["name"] for item in payload["files"]}
     assert names >= {HEALTHY_FILENAME}
-    assert payload["workspace"]["workspace"] == "BACKCHECK"
+    assert payload["workspace"]["workspace"] == "BackCheck"
     assert payload["workspace"]["backups"] == "backups"
     assert payload["workspace"]["receipts"] == "receipts"
     assert all(item["supported"] for item in payload["files"])
