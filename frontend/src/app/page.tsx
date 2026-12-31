@@ -234,6 +234,7 @@ export default function Home() {
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [runDetail, setRunDetail] = useState<RunDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [startingFileId, setStartingFileId] = useState<string | null>(null);
   const [selectedFileId, setSelectedFileId] = useState("");
   const [activeSection, setActiveSection] = useState("overview");
@@ -341,7 +342,7 @@ export default function Home() {
       mounted = false;
       if (timer) clearTimeout(timer);
     };
-  }, [selectedRunId]);
+  }, [selectedRunId, detailRetry]);
 
   const selectedProfile = data?.status.profiles[0];
   const activeRun = useMemo(
@@ -351,15 +352,6 @@ export default function Home() {
   const recentRuns = data?.runs.slice(0, 6) ?? [];
   const supportedBackups = data?.backups.filter((file) => file.supported) ?? [];
   const selectedBackup = supportedBackups.find((file) => file.file_id === selectedFileId);
-  const passedRuns = data?.runs.filter((run) => run.verdict === "PASS").length ?? 0;
-  const attentionRuns =
-    data?.runs.filter(
-      (run) =>
-        run.verdict === "FAIL" ||
-        run.verdict === "INCOMPLETE" ||
-        run.verdict === "UNSUPPORTED" ||
-        run.status === "FAILED",
-    ).length ?? 0;
   const canStartRun = Boolean(selectedProfile) && !activeRun && !startingFileId;
   const isLocal = data?.status.runtime_mode === "local";
   const liveConnectorReady = Boolean(data?.status.connector.connected && !isLocal);
@@ -395,6 +387,11 @@ export default function Home() {
     setSelectedRunId(runId);
     setRunDetail(null);
     setDetailError(null);
+  }
+
+  function retryRunDetail() {
+    setDetailError(null);
+    setDetailRetry((attempt) => attempt + 1);
   }
 
   return (
@@ -485,8 +482,8 @@ export default function Home() {
                 <div>
                   <h2 id="start-title">Test a backup</h2>
                 </div>
-                <span className={`panel-tag ${isLocal ? "tag-preview" : ""}`}>
-                  {isLocal ? "LOCAL PREVIEW" : data ? "ISOLATED TEST" : loadError ? "RUNTIME UNAVAILABLE" : "CHECKING RUNTIME"}
+                <span className="runtime-mode">
+                  {isLocal ? "Local preview" : data ? "Isolated test" : loadError ? "Runtime unavailable" : "Checking runtime"}
                 </span>
               </div>
               <p className="panel-description">Choose a backup. BACKCHECK restores a copy and checks whether the application can read it.</p>
@@ -535,20 +532,11 @@ export default function Home() {
                 </div>
               </div>
               <ol className="checkpoints-list">
-                <li><span><Database size={15} aria-hidden="true" /></span><div><strong>Database integrity</strong><small>Can SQLite open the restored copy?</small></div></li>
-                <li><span><FileCheck2 size={15} aria-hidden="true" /></span><div><strong>Required data</strong><small>Are the expected records still there?</small></div></li>
-                <li><span><Check size={15} aria-hidden="true" /></span><div><strong>Application health</strong><small>Can the app start and read its data?</small></div></li>
-                <li><span><FileText size={15} aria-hidden="true" /></span><div><strong>Evidence captured</strong><small>Are the result and source hash recorded?</small></div></li>
+                <li><div><strong>Database integrity</strong><small>Can SQLite open the restored copy?</small></div></li>
+                <li><div><strong>Required data</strong><small>Are the expected records still there?</small></div></li>
+                <li><div><strong>Application health</strong><small>Can the app start and read its data?</small></div></li>
+                <li><div><strong>Evidence captured</strong><small>Are the result and source hash recorded?</small></div></li>
               </ol>
-            </section>
-
-            <section className="summary-group" aria-label="Recovery summary">
-              <p className="summary-caption">Workspace backups · run outcomes: latest 30</p>
-              <dl className="summary-strip">
-                <div><dt>Backups</dt><dd>{loading || !data ? "—" : data.backups.length}</dd></div>
-                <div><dt>Passed</dt><dd className="summary-pass">{loading || !data ? "—" : passedRuns}</dd></div>
-                <div><dt>Needs attention</dt><dd className="summary-attention">{loading || !data ? "—" : attentionRuns}</dd></div>
-              </dl>
             </section>
 
             <section className="panel history-panel" id="history" aria-labelledby="history-title">
@@ -574,8 +562,8 @@ export default function Home() {
                           <small>{run.id} · {formatDate(run.started_at ?? run.created_at)}</small>
                         </span>
                         <span className="history-duration">{formatDuration(run.duration_ms)}</span>
-                        <span className={`status-pill status-${(run.verdict ?? "running").toLowerCase()}`}>
-                          {run.verdict ?? labelForStatus(run.status)}
+                        <span className={`status-label status-${(run.verdict ?? "running").toLowerCase()}`}>
+                          {run.verdict ? run.verdict.charAt(0) + run.verdict.slice(1).toLowerCase() : labelForStatus(run.status)}
                         </span>
                       </button>
                     </li>
@@ -597,11 +585,15 @@ export default function Home() {
                 {runDetail && <time dateTime={runDetail.run.finished_at ?? runDetail.run.created_at}>{formatDate(runDetail.run.finished_at ?? runDetail.run.created_at)}</time>}
               </div>
               {runDetail ? (
-                <RunResult detail={runDetail} detailError={detailError} />
+                <RunResult detail={runDetail} detailError={detailError} onRetry={retryRunDetail} />
+              ) : detailError ? (
+                <div className="empty-state" role="alert">
+                  <strong>Report did not load.</strong>
+                  <p>{detailError}</p>
+                  <button type="button" onClick={retryRunDetail}>Try again</button>
+                </div>
               ) : selectedRunId ? (
                 <div className="result-loading" role="status"><LoaderCircle size={16} className="spin" /> Loading run evidence…</div>
-              ) : detailError ? (
-                <div className="empty-state" role="alert"><strong>Run did not start.</strong><p>{detailError}</p></div>
               ) : (
                 <div className="empty-state report-empty"><strong>No report selected.</strong><p>Start a recovery test to see the checks, cleanup result, and receipt.</p></div>
               )}
@@ -639,11 +631,10 @@ export default function Home() {
                     const selected = selectedBackup?.file_id === file.file_id;
                     return (
                       <li className={`backup-row ${selected ? "is-selected" : ""} ${file.supported ? "" : "is-unsupported"}`} key={file.file_id}>
-                        <span className="backup-file-icon" aria-hidden="true"><Database size={15} /></span>
                         <div className="backup-copy">
                           <div className="backup-name-line">
                             <h3 title={file.name}>{displayFileName(file.name)}</h3>
-                            {file.name.startsWith("demo_orders_") && <span className="sample-label">SAMPLE</span>}
+                            {file.name.startsWith("demo_orders_") && <span className="sample-label">Sample data</span>}
                           </div>
                           <p>{formatBytes(file.size_bytes)} <span aria-hidden="true">·</span> {formatDate(file.modified_at)}</p>
                           {!file.supported && <small>{file.unsupported_reason ?? "This file is not supported by the active profile."}</small>}
@@ -666,7 +657,7 @@ export default function Home() {
 
           <footer className="page-footer">
             <span>BACKCHECK</span>
-            <span>Prove the restore, not the promise.</span>
+            <span>Recovery verification workspace</span>
           </footer>
         </div>
       </main>
@@ -674,12 +665,14 @@ export default function Home() {
   );
 }
 
-function RunResult({ detail, detailError }: { detail: RunDetail; detailError: string | null }) {
+function RunResult({ detail, detailError, onRetry }: { detail: RunDetail; detailError: string | null; onRetry: () => void }) {
   const { run, events, receipt } = detail;
   const checks = receipt?.checks ?? [];
   const active = isActive(run.status);
   const passed = checks.filter((check) => check.status === "passed").length;
-  const result = run.verdict ?? labelForStatus(run.status);
+  const result = run.verdict
+    ? run.verdict.charAt(0) + run.verdict.slice(1).toLowerCase()
+    : labelForStatus(run.status);
   const sourceUnchanged = receipt?.source_verification?.unchanged;
   const cleanup = receipt?.cleanup?.status;
   const delivery = run.delivery.status;
@@ -748,7 +741,13 @@ function RunResult({ detail, detailError }: { detail: RunDetail; detailError: st
       </div>
 
       {active && <p className="active-stage"><LoaderCircle size={14} className="spin" /> {labelForStatus(run.status)}. Keep this page open to follow the test.</p>}
-      {detailError && <p className="run-error" role="status"><CircleAlert size={15} /> {detailError}</p>}
+      {detailError && (
+        <div className="run-error" role="status">
+          <CircleAlert size={15} />
+          <span>{detailError}</span>
+          <button type="button" onClick={onRetry}>Try again</button>
+        </div>
+      )}
       {run.error && <p className="run-error" role="alert"><CircleAlert size={15} /> {run.error}</p>}
 
       <dl className="proof-lines" aria-label="Run guarantees">
@@ -779,7 +778,7 @@ function RunResult({ detail, detailError }: { detail: RunDetail; detailError: st
                     <span>{check.category === "database" ? "Database" : "Application"} · {check.required ? "required" : "optional"}</span>
                   </div>
                   <p title={check.error ?? check.observed}>{check.error ?? check.observed}</p>
-                  <span className="check-status">{check.status === "passed" ? "PASS" : check.status === "failed" ? "FAIL" : "SKIPPED"}</span>
+                  <span className="check-status">{check.status === "passed" ? "Pass" : check.status === "failed" ? "Fail" : "Skipped"}</span>
                 </li>
               ))}
             </ul>
