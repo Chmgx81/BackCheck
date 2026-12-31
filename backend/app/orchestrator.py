@@ -334,11 +334,20 @@ class Orchestrator:
                 error=sanitize(f"{type(exc).__name__}: {exc}", 400),
             )
         if ctx.cleanup.status is CleanupStatus.FAILED:
+            cleanup_error = ctx.cleanup.error or "unknown error"
+            event_level = "warning"
+            if ctx.verdict is Verdict.PASS:
+                ctx.verdict = Verdict.INCOMPLETE
+                ctx.verdict_stage = self._current_stage(ctx.run_id)
+                ctx.error = (
+                    f"Recovery checks passed, but cleanup could not be verified: {cleanup_error}"
+                )
+                event_level = "error"
             self.store.add_event(
                 ctx.run_id,
                 self._current_stage(ctx.run_id).value,
-                f"Recovery environment cleanup failed: {ctx.cleanup.error or 'unknown error'}",
-                level="warning",
+                f"Recovery environment cleanup failed: {cleanup_error}",
+                level=event_level,
             )
         else:
             self.store.add_event(

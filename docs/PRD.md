@@ -123,9 +123,9 @@ Generate:
 The report must not imply a successful restore if the application-level checks were skipped.
 
 ### FR-07 — Result states
-- **PASS:** Restore completed and every required check executed and passed.
-- **FAIL:** At least one required check executed and failed.
-- **INCOMPLETE:** The run could not complete, required checks were skipped due to an execution/platform error, or evidence collection was insufficient.
+- **PASS:** Restore completed; every required check passed; the source stayed unchanged; cleanup succeeded; and both receipt and report were delivered.
+- **FAIL:** At least one required check executed and failed while source integrity was confirmed. A later cleanup or delivery issue remains visible but does not hide a known check failure.
+- **INCOMPLETE:** A required check did not execute, source integrity could not be confirmed, or cleanup/artifact delivery could not be verified after otherwise passing checks.
 - **UNSUPPORTED:** The supplied format or verification profile is not supported.
 
 A timeout, unavailable connector or missing evidence must never be marked PASS.

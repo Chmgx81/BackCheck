@@ -121,10 +121,14 @@ flowchart LR
   E --> F[Receipt and report in Box]
 ```
 
-The verdicts are deliberately distinct: **PASS** means every required check
-passed; **FAIL** means checks ran and found a problem; **INCOMPLETE** means the
-final result, cleanup, or delivery could not be verified; **UNSUPPORTED** means
-the input or profile was rejected before verification.
+The verdicts are deliberately distinct. **PASS** means every required check
+passed, the source stayed unchanged, cleanup succeeded, and both artifacts
+were delivered. **FAIL** means a required check found a problem while the
+source hash was confirmed (a later cleanup or delivery issue stays visible in
+the receipt without hiding that failure). **INCOMPLETE** means a required
+check did not execute, or source integrity, cleanup after otherwise passing
+checks, or required artifact delivery could not be verified. **UNSUPPORTED**
+means the input or profile was rejected before verification.
 
 ### Public demo architecture
 
@@ -197,10 +201,11 @@ From the repository root:
 ./scripts/verify.sh
 ```
 
-That runs Ruff lint/format, mypy (app and tests), 123 backend tests with the
-75% coverage gate (current coverage 84.75%), frontend ESLint, TypeScript
-typecheck, and the production Next.js build. GitHub Actions runs the same
-backend and frontend checks on pushes and pull requests.
+That runs Ruff lint/format, mypy (app and tests), the backend tests with a 75%
+coverage gate, frontend ESLint, TypeScript typecheck, and the production Next.js
+build. The latest green GitHub Actions run for `b90fcab` passed 126 tests at
+83.32% coverage. The cleanup-verdict change passes locally with 127 tests and
+83.49% coverage; GitHub Actions will recheck it on push.
 
 ## Deploy on a Sprite
 

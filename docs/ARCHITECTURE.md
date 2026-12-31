@@ -76,7 +76,16 @@ receipt/report delivery on 2026-12-31.
 
 ## Verdict calculation
 
-The Python backend calculates the final status from structured test results. A PASS requires every required check to have status `passed`. Any required failed check produces FAIL. If a required check did not execute or the workflow stopped before evidence collection, the result is INCOMPLETE. Unsupported types/configurations are UNSUPPORTED. LLM output is never an input to this calculation.
+The Python backend calculates the final status from structured test results and
+lifecycle evidence. PASS requires every required check to pass, the source hash
+to remain unchanged, cleanup to succeed, and both receipt/report uploads to
+complete. A required check failure produces FAIL when the source hash is
+confirmed; cleanup and delivery problems remain visible without hiding that
+known failure. If the run otherwise passes but source integrity, cleanup, or
+artifact delivery cannot be verified, the verdict becomes INCOMPLETE. A
+required check that did not execute also produces INCOMPLETE. Unsupported
+types/configurations are UNSUPPORTED. LLM output is never an input to this
+calculation.
 
 ## Reliability controls
 
@@ -84,5 +93,8 @@ The Python backend calculates the final status from structured test results. A P
 - Use bounded retries for safe, transient operations only.
 - Include a run ID in logs and receipts.
 - Ensure cleanup executes in `finally`/recovery paths.
-- If cleanup fails, preserve the failure in the receipt and operator logs.
+- If cleanup fails after otherwise passing checks, change the verdict to
+  INCOMPLETE and preserve the failure in the receipt and operator logs. If a
+  required check already failed, retain FAIL and record the cleanup failure as
+  a warning.
 - Never label unknown outcomes as successful.

@@ -14,11 +14,11 @@ from app.fixtures import (
     local_workspace_paths,
     seed_local_box,
 )
-from app.models import RunCreateRequest, RunStatus, Verdict
+from app.models import CleanupOutcome, CleanupStatus, RunCreateRequest, RunStatus, Verdict
 from app.orchestrator import Orchestrator
 from app.profiles import ProfileRegistry
 from app.receipt import receipt_filename, report_filename
-from app.runtime import LocalRuntime
+from app.runtime import LocalRuntime, RecoveryEnvironment
 from app.store import RunStore
 from tests.conftest import make_settings
 
@@ -145,6 +145,43 @@ async def test_three_fixtures_produce_pass_fail_fail_with_evidence(services) -> 
     # The disposable runtime directory is removed, and the staging copy is gone.
     assert not list(settings.backcheck_staging_dir.glob("bc-*"))
     assert not list(settings.backcheck_staging_dir.glob("rcv_*"))
+
+
+async def test_cleanup_failure_downgrades_healthy_run_to_incomplete(services) -> None:
+    settings, _store, box, orchestrator = services
+
+    class CleanupFailsRuntime(LocalRuntime):
+        async def destroy(self, env: RecoveryEnvironment) -> CleanupOutcome:
+            return CleanupOutcome(
+                status=CleanupStatus.FAILED,
+                strategy="remove_local_directory",
+                resource_name=env.name,
+                error="simulated cleanup failure",
+            )
+
+    orchestrator.runtime = CleanupFailsRuntime(settings)
+    record = await _submit_and_wait(orchestrator, await _file_id(box, HEALTHY_FILENAME))
+
+    assert record.verdict is Verdict.INCOMPLETE
+    assert record.status is RunStatus.INCOMPLETE
+    assert "cleanup could not be verified" in (record.error or "").lower()
+    assert record.receipt_json is not None
+    receipt = json.loads(record.receipt_json)
+    assert receipt["final_status"] == Verdict.INCOMPLETE.value
+    assert receipt["cleanup"]["status"] == CleanupStatus.FAILED.value
+    assert receipt["cleanup"]["error"] == "simulated cleanup failure"
+
+    failed_record = await _submit_and_wait(orchestrator, await _file_id(box, CORRUPTED_FILENAME))
+    assert failed_record.verdict is Verdict.FAIL
+    assert failed_record.status is RunStatus.FAILED
+    assert failed_record.receipt_json is not None
+    failed_receipt = json.loads(failed_record.receipt_json)
+    assert failed_receipt["final_status"] == Verdict.FAIL.value
+    assert failed_receipt["cleanup"]["status"] == CleanupStatus.FAILED.value
+    assert any(
+        event["level"] == "warning" and "cleanup failed" in event["message"].lower()
+        for event in failed_receipt["timeline"]
+    )
 
 
 async def test_idempotency_key_returns_the_original_run(services) -> None:
